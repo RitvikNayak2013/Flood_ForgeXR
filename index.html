@@ -1,0 +1,2482 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Flood Forge XR - 3D Flood Simulator</title>
+    <style>
+        :root {
+            --bg: #040c18;
+            --panel-bg: rgba(6, 14, 26, 0.94);
+            --border: rgba(140, 180, 220, 0.1);
+            --text: #e4eef7;
+            --text-muted: #8ea4bb;
+            --text-dim: #58708a;
+            --cyan: #5cd8ff;
+            --green: #42e898;
+            --yellow: #f2d050;
+            --orange: #f09a40;
+            --red: #ff5a72;
+            --radius: 12px;
+            --shadow-lg: 0 20px 50px rgba(0, 0, 0, 0.55);
+            --shadow-md: 0 8px 24px rgba(0, 0, 0, 0.4);
+            --font: 'Inter', 'Segoe UI', system-ui, sans-serif;
+            --ease-smooth: 0.22s cubic-bezier(0.4, 0, 0.2, 1);
+        }
+
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+            font-family: var(--font);
+        }
+
+        html,
+        body {
+            width: 100%;
+            height: 100%;
+            overflow: hidden;
+            background: #010508;
+            color: var(--text);
+            -webkit-font-smoothing: antialiased;
+            user-select: none;
+            -webkit-user-select: none;
+        }
+
+        #three-container {
+            position: fixed;
+            inset: 0;
+            z-index: 0;
+        }
+
+        .vignette {
+            position: fixed;
+            inset: 0;
+            z-index: 2;
+            pointer-events: none;
+            background: radial-gradient(ellipse at center, transparent 35%, rgba(0, 0, 0, 0.7) 100%);
+        }
+
+        .hud-crosshair {
+            position: fixed;
+            z-index: 5;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            pointer-events: none;
+            display: none;
+            color: rgba(255, 255, 255, 0.55);
+            font-size: 22px;
+            text-shadow: 0 0 8px rgba(0, 0, 0, 0.8);
+        }
+
+        .walk-hint {
+            position: fixed;
+            z-index: 22;
+            bottom: 85px;
+            left: 50%;
+            transform: translateX(-50%);
+            pointer-events: none;
+            font-size: 10px;
+            color: rgba(255, 255, 255, 0.55);
+            letter-spacing: 0.5px;
+            display: none;
+            text-shadow: 0 0 6px rgba(0, 0, 0, 0.7);
+        }
+
+        .topbar {
+            position: fixed;
+            z-index: 20;
+            top: 8px;
+            left: 8px;
+            right: 8px;
+            height: 46px;
+            border: 1px solid var(--border);
+            border-radius: var(--radius);
+            background: var(--panel-bg);
+            backdrop-filter: blur(20px);
+            -webkit-backdrop-filter: blur(20px);
+            box-shadow: var(--shadow-md);
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            padding: 0 10px;
+        }
+
+        .brand {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            flex-shrink: 0;
+        }
+
+        .logo {
+            width: 30px;
+            height: 30px;
+            border-radius: 7px;
+            display: grid;
+            place-items: center;
+            font-size: 15px;
+            background: linear-gradient(135deg, #4ad4f0, #3b6de0);
+        }
+
+        .brand h1 {
+            font-size: 13px;
+            letter-spacing: -0.3px;
+            white-space: nowrap;
+            font-weight: 700;
+        }
+
+        .brand span {
+            font-size: 8px;
+            color: var(--text-muted);
+            display: block;
+            font-weight: 500;
+        }
+
+        .status-strip {
+            display: flex;
+            gap: 4px;
+            flex: 1;
+            justify-content: center;
+            flex-wrap: wrap;
+        }
+
+        .stat-pill {
+            padding: 4px 7px;
+            border-radius: 5px;
+            background: rgba(255, 255, 255, 0.025);
+            border: 1px solid rgba(140, 180, 220, 0.06);
+            text-align: center;
+            min-width: 44px;
+            transition: var(--ease-smooth);
+        }
+
+        .stat-pill small {
+            display: block;
+            color: var(--text-dim);
+            font-size: 6px;
+            text-transform: uppercase;
+            letter-spacing: 0.4px;
+            font-weight: 700;
+            margin-bottom: 1px;
+        }
+
+        .stat-pill strong {
+            font-size: 10px;
+            letter-spacing: -0.1px;
+            font-weight: 600;
+        }
+
+        .stat-pill.warning strong {
+            color: var(--orange);
+        }
+
+        .stat-pill.danger strong {
+            color: var(--red);
+        }
+
+        .btn {
+            border: 1px solid rgba(140, 180, 220, 0.12);
+            border-radius: 5px;
+            padding: 5px 9px;
+            color: var(--text);
+            background: rgba(255, 255, 255, 0.035);
+            cursor: pointer;
+            font-size: 9px;
+            font-weight: 600;
+            transition: var(--ease-smooth);
+            white-space: nowrap;
+            display: inline-flex;
+            align-items: center;
+            gap: 3px;
+        }
+
+        .btn:hover {
+            background: rgba(255, 255, 255, 0.09);
+            border-color: rgba(92, 216, 255, 0.3);
+            transform: translateY(-1px);
+        }
+
+        .btn-accent {
+            border-color: rgba(66, 232, 152, 0.3);
+            background: linear-gradient(135deg, #28c060, #189a42);
+            color: #021a08;
+            font-weight: 700;
+        }
+
+        .btn-danger {
+            border-color: rgba(255, 90, 114, 0.25);
+            background: rgba(255, 90, 114, 0.08);
+            color: #ffc8d2;
+        }
+
+        .btn-sm {
+            padding: 3px 6px;
+            font-size: 8px;
+            border-radius: 4px;
+        }
+
+        .panel {
+            position: fixed;
+            z-index: 18;
+            border: 1px solid var(--border);
+            border-radius: var(--radius);
+            background: var(--panel-bg);
+            backdrop-filter: blur(18px);
+            -webkit-backdrop-filter: blur(18px);
+            box-shadow: var(--shadow-lg);
+            transition: var(--ease-smooth);
+            overflow: hidden;
+            display: flex;
+            flex-direction: column;
+        }
+
+        .panel-header {
+            padding: 7px 9px;
+            border-bottom: 1px solid rgba(140, 180, 220, 0.06);
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            background: rgba(255, 255, 255, 0.012);
+            flex-shrink: 0;
+        }
+
+        .panel-header h2 {
+            font-size: 10px;
+            font-weight: 600;
+        }
+
+        .panel-body {
+            padding: 7px 9px;
+            overflow-y: auto;
+            flex: 1;
+            scrollbar-width: thin;
+            scrollbar-color: rgba(140, 180, 220, 0.12) transparent;
+        }
+
+        .tool-panel {
+            top: 60px;
+            left: 8px;
+            width: 220px;
+            max-height: calc(100vh - 170px);
+        }
+
+        .info-panel {
+            top: 60px;
+            right: 8px;
+            width: 260px;
+            max-height: calc(100vh - 170px);
+            opacity: 0;
+            pointer-events: none;
+            transform: translateX(12px);
+        }
+
+        .info-panel.show {
+            opacity: 1;
+            pointer-events: auto;
+            transform: translateX(0);
+        }
+
+        .tool-grid {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 3px;
+            margin-bottom: 5px;
+        }
+
+        .tool-chip {
+            border: 1px solid rgba(140, 180, 220, 0.06);
+            border-radius: 5px;
+            padding: 5px 6px;
+            cursor: pointer;
+            background: rgba(255, 255, 255, 0.015);
+            transition: var(--ease-smooth);
+            font-size: 8px;
+            line-height: 1.2;
+            text-align: left;
+        }
+
+        .tool-chip:hover {
+            background: rgba(255, 255, 255, 0.05);
+            border-color: rgba(92, 216, 255, 0.2);
+        }
+
+        .tool-chip.active {
+            background: rgba(92, 216, 255, 0.07);
+            border-color: rgba(92, 216, 255, 0.4);
+            box-shadow: inset 2px 0 0 rgba(92, 216, 255, 0.65);
+        }
+
+        .tool-chip .icon {
+            font-size: 12px;
+            display: block;
+            margin-bottom: 1px;
+        }
+
+        .tool-chip b {
+            font-size: 8.5px;
+        }
+
+        .tool-chip .cost {
+            color: #f2d050;
+            font-size: 7px;
+            font-weight: 700;
+            display: inline-block;
+            padding: 1px 3px;
+            border-radius: 3px;
+            background: rgba(0, 0, 0, 0.25);
+        }
+
+        .slider-group {
+            margin-bottom: 4px;
+        }
+
+        .slider-group label {
+            display: flex;
+            justify-content: space-between;
+            font-size: 8px;
+            color: var(--text-muted);
+            font-weight: 600;
+            margin-bottom: 2px;
+        }
+
+        input[type="range"] {
+            width: 100%;
+            accent-color: var(--cyan);
+            height: 3px;
+            cursor: pointer;
+        }
+
+        .timeline-bar {
+            position: fixed;
+            z-index: 18;
+            left: 240px;
+            right: 280px;
+            bottom: 10px;
+            border: 1px solid var(--border);
+            border-radius: var(--radius);
+            background: var(--panel-bg);
+            backdrop-filter: blur(18px);
+            padding: 7px 10px;
+            min-width: 200px;
+        }
+
+        .timeline-top {
+            display: flex;
+            justify-content: space-between;
+            margin-bottom: 4px;
+            font-size: 8px;
+            color: var(--text-dim);
+            text-transform: uppercase;
+            letter-spacing: 0.3px;
+            font-weight: 700;
+        }
+
+        .progress-track {
+            height: 4px;
+            border-radius: 99px;
+            background: rgba(255, 255, 255, 0.05);
+            overflow: hidden;
+        }
+
+        .progress-fill {
+            height: 100%;
+            width: 0%;
+            border-radius: 99px;
+            background: linear-gradient(90deg, #42e898, #f2d050 55%, #ff5a72);
+            transition: width 0.15s linear;
+        }
+
+        .camera-dock {
+            position: fixed;
+            z-index: 18;
+            left: 50%;
+            bottom: 8px;
+            transform: translateX(-50%);
+            display: flex;
+            gap: 2px;
+            padding: 3px 5px;
+            border: 1px solid rgba(140, 180, 220, 0.08);
+            border-radius: 7px;
+            background: var(--panel-bg);
+            backdrop-filter: blur(18px);
+            flex-wrap: wrap;
+            justify-content: center;
+        }
+
+        .camera-dock button {
+            border-radius: 4px;
+            padding: 4px 7px;
+            font-size: 8px;
+            background: rgba(255, 255, 255, 0.02);
+            border: 1px solid rgba(140, 180, 220, 0.05);
+            color: var(--text-muted);
+            cursor: pointer;
+            transition: var(--ease-smooth);
+            white-space: nowrap;
+            font-weight: 500;
+        }
+
+        .camera-dock button.active {
+            background: rgba(92, 216, 255, 0.1);
+            border-color: rgba(92, 216, 255, 0.3);
+            color: #fff;
+        }
+
+        .toast {
+            position: fixed;
+            z-index: 200;
+            left: 50%;
+            top: 56px;
+            transform: translateX(-50%) translateY(-6px);
+            opacity: 0;
+            pointer-events: none;
+            transition: 0.3s cubic-bezier(0.34, 1.56, 0.64, 1);
+            border-radius: 6px;
+            padding: 6px 11px;
+            background: rgba(6, 14, 26, 0.95);
+            border: 1px solid rgba(92, 216, 255, 0.18);
+            box-shadow: var(--shadow-md);
+            font-size: 9px;
+            font-weight: 600;
+        }
+
+        .toast.show {
+            opacity: 1;
+            transform: translateX(-50%) translateY(0);
+        }
+
+        .modal-overlay {
+            position: fixed;
+            inset: 0;
+            z-index: 180;
+            background: rgba(0, 0, 0, 0.5);
+            backdrop-filter: blur(8px);
+            display: none;
+            place-items: center;
+            padding: 14px;
+        }
+
+        .modal-overlay.show {
+            display: grid;
+        }
+
+        .modal-card {
+            width: min(600px, 100%);
+            border: 1px solid rgba(140, 180, 220, 0.12);
+            border-radius: 14px;
+            background: rgba(6, 14, 26, 0.97);
+            box-shadow: 0 24px 70px rgba(0, 0, 0, 0.6);
+            padding: 14px 16px;
+            animation: modalIn 0.2s ease both;
+        }
+
+        @keyframes modalIn {
+            from {
+                opacity: 0;
+                transform: translateY(6px) scale(0.985);
+            }
+
+            to {
+                opacity: 1;
+                transform: translateY(0) scale(1);
+            }
+        }
+
+        @media (max-width: 1100px) {
+            .timeline-bar {
+                left: 8px;
+                right: 8px;
+            }
+
+            .tool-panel {
+                width: 180px;
+            }
+
+            .info-panel {
+                width: 220px;
+            }
+        }
+
+        @media (max-width: 768px) {
+            .topbar {
+                flex-wrap: wrap;
+                height: auto;
+                padding: 5px 6px;
+                gap: 4px;
+            }
+
+            .tool-panel {
+                top: auto;
+                left: 4px;
+                right: 4px;
+                bottom: 90px;
+                width: auto;
+                max-height: 25vh;
+            }
+
+            .timeline-bar {
+                left: 4px;
+                right: 4px;
+                bottom: 35px;
+            }
+
+            .camera-dock {
+                bottom: 4px;
+                left: 4px;
+                right: 4px;
+                transform: none;
+            }
+        }
+    </style>
+</head>
+
+<body>
+    <div id="three-container"></div>
+    <div class="vignette"></div>
+    <div class="hud-crosshair" id="crosshair">✚</div>
+    <div class="walk-hint" id="walkHint">🖱 Click to lock · WASD walk · SPACE up · SHIFT down · ESC exit</div>
+    <header class="topbar">
+        <div class="brand">
+            <div class="logo">🌊</div>
+            <div>
+                <h1>Flood Forge XR</h1><span>3D Flood</span>
+            </div>
+        </div>
+        <div class="status-strip">
+            <div class="stat-pill"><small>Resilience</small><strong id="resilienceVal">62%</strong></div>
+            <div class="stat-pill"><small>Protected</small><strong id="protectedVal">18.1k</strong></div>
+            <div class="stat-pill"><small>Damage</small><strong id="damageVal">Low</strong></div>
+            <div class="stat-pill"><small>Budget</small><strong id="budgetVal">$1.40M</strong></div>
+            <div class="stat-pill"><small>Peak Depth</small><strong id="depthValSm">0.0m</strong></div>
+            <div class="stat-pill"><small>People Safe</small><strong id="peopleSafeVal">92%</strong></div>
+        </div>
+        <div style="display:flex;gap:3px;flex-shrink:0;">
+            <button class="btn btn-accent" id="runBtn">▶ Run</button>
+            <button class="btn btn-danger" id="resetBtn">↺ Reset</button>
+            <button class="btn" id="walkBtn">🚶 Walk</button>
+            <button class="btn" id="scenarioBtn">📋</button>
+        </div>
+    </header>
+    <aside class="panel tool-panel" id="toolPanel">
+        <div class="panel-header">
+            <h2>🛠️ Interventions</h2><button class="btn btn-sm" id="collapseTools">◀</button>
+        </div>
+        <div class="panel-body">
+            <div class="tool-grid" id="toolGrid"></div>
+            <div class="slider-group"><label>Rainfall <span id="rainReadout">72%</span></label><input type="range"
+                    id="rainSlider" min="10" max="100" value="72" /></div>
+            <div class="slider-group"><label>Storm Surge <span id="surgeReadout">62%</span></label><input type="range"
+                    id="surgeSlider" min="10" max="100" value="62" /></div>
+            <div class="slider-group"><label>Sim Speed <span id="speedReadout">1.0x</span></label><input type="range"
+                    id="speedSlider" min="0.25" max="3" step="0.25" value="1" /></div>
+            <button class="btn btn-sm" id="randomStorm" style="width:100%;margin-top:3px;">🎲 Random Storm</button>
+            <button class="btn btn-sm" id="pauseBtn" style="width:100%;margin-top:3px;">⏸ Pause</button>
+            <button class="btn btn-sm" id="undoBtn" style="width:100%;margin-top:3px;">↩ Undo</button>
+        </div>
+    </aside>
+    <aside class="panel info-panel" id="infoPanel">
+        <div class="panel-header">
+            <h2>📋 Inspector</h2><button class="btn btn-sm" id="closeInfo">✕</button>
+        </div>
+        <div class="panel-body" id="assetDetails"></div>
+    </aside>
+    <section class="timeline-bar">
+        <div class="timeline-top"><span>Timeline <strong id="timelineText">Ready</strong></span><span>Peak Depth <strong
+                    id="depthVal">0.0 m</strong></span></div>
+        <div class="progress-track">
+            <div class="progress-fill" id="progressFill"></div>
+        </div>
+    </section>
+    <nav class="camera-dock">
+        <button data-view="orbit" class="active">🌐 Orbit</button>
+        <button data-view="top">⬆ Top</button>
+        <button data-view="street">🏘 Street</button>
+        <button data-view="coast">🌊 Coast</button>
+        <button data-view="walk">🚶 Walk Mode</button>
+    </nav>
+    <div class="toast" id="toast"></div>
+    <div class="modal-overlay" id="reportModal">
+        <div class="modal-card">
+            <div style="display:flex;justify-content:space-between;align-items:flex-start;margin-bottom:10px;">
+                <div>
+                    <h2 id="reportTitle" style="font-size:18px;">Simulation Complete</h2>
+                    <p id="reportSummary" style="color:var(--text-muted);font-size:9px;">Your flood resilience plan has
+                        been evaluated.</p>
+                </div>
+                <button class="btn btn-sm" id="closeReport">✕</button>
+            </div>
+            <div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:4px;" id="reportGrid"></div>
+            <div style="display:flex;justify-content:flex-end;gap:4px;margin-top:8px;"><button class="btn"
+                    id="continueEdit">Continue</button><button class="btn btn-accent" id="rerunReport">Run
+                    Again</button></div>
+        </div>
+    </div>
+    <div class="modal-overlay" id="scenarioModal">
+        <div class="modal-card" style="max-width:400px;">
+            <div style="display:flex;justify-content:space-between;margin-bottom:8px;">
+                <h2>📋 Scenarios</h2><button class="btn btn-sm" id="closeScenario">✕</button>
+            </div>
+            <div id="scenarioList" style="display:grid;gap:4px;"></div>
+        </div>
+    </div>
+    <script
+        type="importmap">{"imports":{"three":"https://unpkg.com/three@0.160.0/build/three.module.js","three/addons/":"https://unpkg.com/three@0.160.0/examples/jsm/"}}</script>
+    <script type="module">
+        import * as THREE from 'three';
+        import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+
+        const container = document.getElementById('three-container');
+        const toolGrid = document.getElementById('toolGrid');
+        const infoPanel = document.getElementById('infoPanel');
+        const assetDetails = document.getElementById('assetDetails');
+        const toastEl = document.getElementById('toast');
+        const reportModal = document.getElementById('reportModal');
+        const scenarioModal = document.getElementById('scenarioModal');
+        const crosshair = document.getElementById('crosshair');
+        const walkHint = document.getElementById('walkHint');
+
+        const state = {
+            running: false,
+            paused: false,
+            elapsed: 0,
+            stormProgress: 0,
+            rainfall: 0.72,
+            surge: 0.62,
+            speed: 1,
+            budget: 1_400_000,
+            initialBudget: 1_400_000,
+            spent: 0,
+            environment: 68,
+            resultShown: false,
+            peakDepth: 0,
+            time: 0,
+            selectedTool: 'seawall',
+            selectedAsset: null,
+            view: 'orbit',
+            isWalking: false,
+            walkVelocity: new THREE.Vector3(),
+            walkDirection: new THREE.Vector3(),
+            mouseNDC: new THREE.Vector2(),
+            raycaster: new THREE.Raycaster(),
+            lastUndo: null,
+            lightningFlash: 0,
+            thunderRumble: 0,
+        };
+
+        const toolData = {
+            seawall: {
+                name: 'Sea Wall', icon: '🧱', cost: 160000, color: '#8baaff', target: 'coast', effect: 0.30, env: -2,
+                desc: 'Blocks storm surge along the coastline.'
+            },
+            drainage: {
+                name: 'Drainage', icon: '🌀', cost: 115000, color: '#40e0ff', target: 'ground', effect: 0.24, env: 2,
+                desc: 'Reduces surface water accumulation.'
+            },
+            pump: {
+                name: 'Pump Station', icon: '⚙️', cost: 150000, color: '#35d8ff', target: 'ground', effect: 0.32, env: -1,
+                desc: 'Removes floodwater from low areas.'
+            },
+            raisedRoad: {
+                name: 'Raised Road', icon: '🛣️', cost: 130000, color: '#ffb055', target: 'road', effect: 0.24,
+                env: -1, desc: 'Keeps evacuation corridors open.'
+            },
+            barrier: {
+                name: 'Flood Barrier', icon: '🛡️', cost: 110000, color: '#c4a8ff', target: 'asset', effect: 0.28,
+                env: 0, desc: 'Protects individual buildings.'
+            },
+            mangroves: {
+                name: 'Mangrove Belt', icon: '🌱', cost: 90000, color: '#44ff88', target: 'coast', effect: 0.26,
+                env: 9, desc: 'Natural wave energy absorption.'
+            },
+            shelter: {
+                name: 'Evac Shelter', icon: '🛟', cost: 140000, color: '#44ff88', target: 'ground', effect: 0.22,
+                env: 1, desc: 'Safe haven for residents.'
+            },
+            hospitalProtect: {
+                name: 'Hospital Shield', icon: '🏥', cost: 135000, color: '#ff7088', target: 'hospital',
+                effect: 0.38, env: 0, desc: 'Keeps hospital fully operational.'
+            },
+            schoolRelocate: {
+                name: 'School Relocate', icon: '🎒', cost: 180000, color: '#ffe264', target: 'school',
+                effect: 0.48, env: 1, desc: 'Moves school to safer ground.'
+            },
+            evacuation: {
+                name: 'Evac Route', icon: '🚨', cost: 105000, color: '#ff4460', target: 'road', effect: 0.20,
+                env: 0, desc: 'Clear emergency pathways.'
+            },
+        };
+
+        const districts = [
+            {
+                name: 'Coastal Homes', x: -56, z: 46, w: 46, d: 24, risk: 0.84, elevation: 0.10, protection: 0, depth: 0,
+                color: '#4a5965'
+            },
+            {
+                name: 'Harbor District', x: -12, z: 48, w: 40, d: 24, risk: 0.76, elevation: 0.12, protection: 0, depth: 0,
+                color: '#3a5968'
+            },
+            {
+                name: 'Old Town', x: -46, z: 6, w: 42, d: 32, risk: 0.64, elevation: 0.24, protection: 0, depth: 0,
+                color: '#405a60'
+            },
+            {
+                name: 'Market Core', x: 6, z: 6, w: 44, d: 32, risk: 0.54, elevation: 0.33, protection: 0, depth: 0,
+                color: '#465f5b'
+            },
+            {
+                name: 'Riverside', x: -6, z: -34, w: 42, d: 30, risk: 0.58, elevation: 0.28, protection: 0, depth: 0,
+                color: '#365868'
+            },
+            {
+                name: 'Civic Ridge', x: 50, z: -23, w: 46, d: 36, risk: 0.30, elevation: 0.62, protection: 0, depth: 0,
+                color: '#4c6c62'
+            },
+            {
+                name: 'Green Uplands', x: 53, z: 30, w: 48, d: 32, risk: 0.22, elevation: 0.74, protection: 0, depth: 0,
+                color: '#426c5a'
+            },
+        ];
+
+        const roads = [
+            {
+                name: 'Coastal Evac', pts: [[-76, 50], [-48, 45], [-15, 48], [20, 51], [54, 48], [80, 41]], evacuation: true,
+                raised: false
+            },
+            {
+                name: 'Main Avenue', pts: [[-73, 6], [-43, 4], [-8, 5], [27, 3], [56, -1], [81, -10]], evacuation: true,
+                raised: false
+            },
+            {
+                name: 'Hospital Link', pts: [[18, 3], [34, -10], [48, -22], [62, -33], [80, -36]], evacuation: true,
+                raised: false
+            },
+            { name: 'Market Loop', pts: [[-4, -10], [10, 3], [20, 19], [38, 27], [58, 30]], evacuation: false, raised: false },
+            {
+                name: 'Old Town St', pts: [[-65, 22], [-53, 9], [-40, -4], [-25, -10], [-6, -13]], evacuation: false,
+                raised: false
+            },
+        ];
+
+        const assets = [
+            {
+                id: 'hospital', name: 'Central Hospital', type: 'hospital', icon: '🏥', x: 56, z: -31, w: 14, d: 11, h: 18,
+                pop: 2600, vuln: 0.36, protection: 0.18, baseProt: 0.18, elev: 0.62, color: '#e8ddd0', rec: 'Hospital Shield',
+                cost: 135000, depth: 0, damage: 0, upgraded: false, style: 'modern'
+            },
+            {
+                id: 'school', name: 'Riverside School', type: 'school', icon: '🎒', x: -14, z: -37, w: 13, d: 9, h: 8, pop: 1300,
+                vuln: 0.68, protection: 0.08, baseProt: 0.08, elev: 0.28, color: '#f0e8d8', rec: 'School Relocate',
+                cost: 180000, depth: 0, damage: 0, upgraded: false, style: 'brick'
+            },
+            {
+                id: 'power', name: 'Power Station', type: 'power', icon: '⚡', x: 64, z: 25, w: 15, d: 12, h: 14, pop: 9200,
+                vuln: 0.52, protection: 0.10, baseProt: 0.10, elev: 0.67, color: '#d5cdc0', rec: 'Flood Barrier',
+                cost: 110000, depth: 0, damage: 0, upgraded: false, style: 'industrial'
+            },
+            {
+                id: 'oldtown', name: 'Old Town Housing', type: 'housing', icon: '🏘️', x: -51, z: 7, w: 18, d: 14, h: 9,
+                pop: 5400, vuln: 0.73, protection: 0.04, baseProt: 0.04, elev: 0.24, color: '#e2d5c0', rec: 'Drainage',
+                cost: 115000, depth: 0, damage: 0, upgraded: false, style: 'brick'
+            },
+            {
+                id: 'shelter', name: 'Emergency Shelter', type: 'shelter', icon: '🛟', x: 48, z: 38, w: 15, d: 11, h: 11,
+                pop: 3500, vuln: 0.28, protection: 0.42, baseProt: 0.42, elev: 0.74, color: '#ecf2e8', rec: 'Evac Route',
+                cost: 105000, depth: 0, damage: 0, upgraded: false, style: 'modern'
+            },
+            {
+                id: 'pumpFac', name: 'Pump Facility', type: 'pump', icon: '⚙️', x: 16, z: 22, w: 12, d: 10, h: 10, pop: 7400,
+                vuln: 0.58, protection: 0.16, baseProt: 0.16, elev: 0.34, color: '#ccc4b8', rec: 'Pump Station',
+                cost: 150000, depth: 0, damage: 0, upgraded: false, style: 'industrial'
+            },
+            {
+                id: 'market', name: 'Market District', type: 'market', icon: '🏬', x: 4, z: 2, w: 20, d: 16, h: 14, pop: 4600,
+                vuln: 0.55, protection: 0.08, baseProt: 0.08, elev: 0.33, color: '#ede0cc', rec: 'Drainage', cost: 115000,
+                depth: 0, damage: 0, upgraded: false, style: 'modern'
+            },
+            {
+                id: 'coastal', name: 'Coastal Zone', type: 'housing', icon: '🌊', x: -52, z: 49, w: 20, d: 13, h: 7, pop: 6500,
+                vuln: 0.86, protection: 0.02, baseProt: 0.02, elev: 0.10, color: '#e4d9c5', rec: 'Mangrove Belt', cost: 90000,
+                depth: 0, damage: 0, upgraded: false, style: 'brick'
+            },
+            {
+                id: 'command', name: 'Command Center', type: 'command', icon: '📡', x: 36, z: -9, w: 13, d: 10, h: 13, pop: 1700,
+                vuln: 0.34, protection: 0.20, baseProt: 0.20, elev: 0.57, color: '#dde0e8', rec: 'Flood Barrier',
+                cost: 110000, depth: 0, damage: 0, upgraded: false, style: 'modern'
+            },
+        ];
+
+        const upgrades = [];
+        const debrisParticles = [];
+        const smokeParticles = [];
+        const peopleList = [];
+        const vehiclesList = [];
+        const foamParticles = [];
+
+        const scene = new THREE.Scene();
+        scene.fog = new THREE.FogExp2('#010a14', 0.00007);
+        scene.background = new THREE.Color('#010a14');
+
+        const camera = new THREE.PerspectiveCamera(55, container.clientWidth / container.clientHeight, 0.4, 500);
+        camera.position.set(64, 48, 82);
+        camera.lookAt(0, 0, 4);
+
+        const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true, powerPreference: 'high-performance' });
+        renderer.setSize(container.clientWidth, container.clientHeight);
+        renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+        renderer.shadowMap.enabled = true;
+        renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+        renderer.toneMapping = THREE.ACESFilmicToneMapping;
+        renderer.toneMappingExposure = 1.15;
+        renderer.outputColorSpace = THREE.SRGBColorSpace;
+        container.appendChild(renderer.domElement);
+
+        const controls = new OrbitControls(camera, renderer.domElement);
+        controls.target.set(2, 0, 4);
+        controls.enableDamping = true;
+        controls.dampingFactor = 0.12;
+        controls.minDistance = 2;
+        controls.maxDistance = 200;
+        controls.maxPolarAngle = Math.PI * 0.48;
+        controls.update();
+
+        const ambientLight = new THREE.AmbientLight('#5a6e88', 2.2);
+        scene.add(ambientLight);
+        const sunLight = new THREE.DirectionalLight('#ffe8d4', 7.5);
+        sunLight.position.set(70, 65, 35);
+        sunLight.castShadow = true;
+        sunLight.shadow.mapSize.width = 2048;
+        sunLight.shadow.mapSize.height = 2048;
+        sunLight.shadow.camera.near = 1;
+        sunLight.shadow.camera.far = 350;
+        sunLight.shadow.camera.left = -150;
+        sunLight.shadow.camera.right = 150;
+        sunLight.shadow.camera.top = 150;
+        sunLight.shadow.camera.bottom = -150;
+        sunLight.shadow.bias = -0.00012;
+        sunLight.shadow.normalBias = 0.01;
+        scene.add(sunLight);
+        const hemiLight = new THREE.HemisphereLight('#8899cc', '#445566', 1.5);
+        scene.add(hemiLight);
+
+        const terrainGroup = new THREE.Group();
+        scene.add(terrainGroup);
+        const groundGeo = new THREE.PlaneGeometry(210, 170, 140, 110);
+        const posArr = groundGeo.attributes.position.array;
+        for (let i = 0; i < posArr.length; i += 3) {
+            const x = posArr[i],
+                z = posArr[i + 2];
+            let elev = 0;
+            for (const d of districts) {
+                const dx = (x - d.x) / (d.w * 0.6),
+                    dz = (z - d.z) / (d.d * 0.6);
+                elev += d.elevation * 5.5 * Math.exp(-(dx * dx + dz * dz) * 2.8);
+            }
+            elev += Math.sin(x * 0.035) * Math.cos(z * 0.035) * 2.5;
+            elev += Math.sin(x * 0.1 + z * 0.07) * 1.0;
+            elev += Math.cos(x * 0.18) * Math.sin(z * 0.14) * 0.6;
+            posArr[i + 1] = elev;
+        }
+        groundGeo.computeVertexNormals();
+        const groundTex = createGroundTexture();
+        const groundMat = new THREE.MeshStandardMaterial({
+            map: groundTex,
+            color: '#5a7a65',
+            roughness: 0.65,
+            metalness: 0.03,
+            flatShading: false
+        });
+        const ground = new THREE.Mesh(groundGeo, groundMat);
+        ground.rotation.x = -Math.PI / 2;
+        ground.position.y = -0.3;
+        ground.receiveShadow = true;
+        ground.name = 'terrain';
+        terrainGroup.add(ground);
+
+        function createGroundTexture() {
+            const canvas = document.createElement('canvas');
+            canvas.width = 512;
+            canvas.height = 512;
+            const ctx = canvas.getContext('2d');
+            ctx.fillStyle = '#5a7a65';
+            ctx.fillRect(0, 0, 512, 512);
+            for (let i = 0; i < 12000; i++) {
+                const x = Math.random() * 512,
+                    y = Math.random() * 512;
+                const shade = 70 + Math.random() * 40;
+                ctx.fillStyle = `rgba(${shade},${100 + Math.random() * 40},${80 + Math.random() * 30},0.12)`;
+                ctx.fillRect(x, y, 1.5 + Math.random() * 3, 1.5 + Math.random() * 3);
+            }
+            for (let i = 0; i < 200; i++) {
+                const x = Math.random() * 512,
+                    y = Math.random() * 512;
+                ctx.fillStyle = `rgba(180,160,130,0.08)`;
+                ctx.fillRect(x, y, 6 + Math.random() * 15, 4 + Math.random() * 8);
+            }
+            const tex = new THREE.CanvasTexture(canvas);
+            tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
+            tex.repeat.set(8, 7);
+            tex.colorSpace = THREE.SRGBColorSpace;
+            return tex;
+        }
+
+        const polarGrid = new THREE.PolarGridHelper(95, 40, 24, 128, '#2a4050', '#1a3040');
+        polarGrid.position.y = 0.04;
+        scene.add(polarGrid);
+
+        const seaGeo = new THREE.PlaneGeometry(230, 65, 80, 28);
+        const seaPosArr = seaGeo.attributes.position.array;
+        for (let i = 0; i < seaPosArr.length; i += 3) {
+            seaPosArr[i + 1] = Math.sin(seaPosArr[i] * 0.04) * Math.cos(seaPosArr[i + 2] * 0.04) * 0.6;
+        }
+        seaGeo.computeVertexNormals();
+        const seaMat = new THREE.MeshStandardMaterial({
+            color: '#1a5a85',
+            roughness: 0.08,
+            metalness: 0.45,
+            transparent: true,
+            opacity: 0.84
+        });
+        const sea = new THREE.Mesh(seaGeo, seaMat);
+        sea.rotation.x = -Math.PI / 2;
+        sea.position.set(0, 0.02, 74);
+        sea.receiveShadow = true;
+        sea.name = 'sea';
+        scene.add(sea);
+
+        const waveRings = [];
+        for (let i = 0; i < 14; i++) {
+            const ringGeo = new THREE.TorusGeometry(7 + i * 12, 0.2, 12, 80);
+            const ringMat = new THREE.MeshStandardMaterial({
+                color: '#88d8f8',
+                roughness: 0.06,
+                metalness: 0.5,
+                transparent: true,
+                opacity: 0.35 - i * 0.022
+            });
+            const ring = new THREE.Mesh(ringGeo, ringMat);
+            ring.rotation.x = -Math.PI / 2;
+            ring.position.set(0, 0.12, 74 + i * 1.4);
+            ring.userData = { baseZ: 74 + i * 1.4, phase: i * 0.9 };
+            scene.add(ring);
+            waveRings.push(ring);
+        }
+
+        const riverPts3D = [
+            [-3, -72],
+            [-10, -48],
+            [-2, -28],
+            [-11, -6],
+            [3, 18],
+            [9, 42],
+            [6, 78]
+        ];
+        const riverCurve = new THREE.CatmullRomCurve3(riverPts3D.map(([x, z]) => new THREE.Vector3(x, 0.06, z)), false,
+            'catmullrom', 0.5);
+        const riverTubeGeo = new THREE.TubeGeometry(riverCurve, 140, 3.2, 18, false);
+        const riverMat = new THREE.MeshStandardMaterial({
+            color: '#2480b5',
+            roughness: 0.06,
+            metalness: 0.5,
+            transparent: true,
+            opacity: 0.8
+        });
+        const river = new THREE.Mesh(riverTubeGeo, riverMat);
+        river.receiveShadow = true;
+        river.name = 'river';
+        scene.add(river);
+
+        const buildingGroup = new THREE.Group();
+        buildingGroup.name = 'buildings';
+        scene.add(buildingGroup);
+        const buildingMeshes = [];
+        const buildingMap = new Map();
+
+        function createBrickTexture(baseColor) {
+            const canvas = document.createElement('canvas');
+            canvas.width = 128;
+            canvas.height = 128;
+            const ctx = canvas.getContext('2d');
+            ctx.fillStyle = baseColor;
+            ctx.fillRect(0, 0, 128, 128);
+            const brickH = 16,
+                brickW = 40;
+            for (let row = 0; row < 8; row++) {
+                const offset = row % 2 === 0 ? 0 : brickW / 2;
+                for (let col = -1; col < 5; col++) {
+                    const bx = col * brickW + offset;
+                    const by = row * brickH;
+                    const shade = 0.75 + Math.random() * 0.25;
+                    ctx.fillStyle =
+                        `rgba(${180 * shade},${140 * shade},${110 * shade},0.5)`;
+                    ctx.fillRect(bx + 1, by + 1, brickW - 2, brickH - 2);
+                    ctx.strokeStyle = 'rgba(60,40,30,0.3)';
+                    ctx.lineWidth = 0.8;
+                    ctx.strokeRect(bx + 1, by + 1, brickW - 2, brickH - 2);
+                }
+            }
+            const tex = new THREE.CanvasTexture(canvas);
+            tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
+            tex.repeat.set(2, 2);
+            tex.colorSpace = THREE.SRGBColorSpace;
+            return tex;
+        }
+
+        function createWindowTexture() {
+            const canvas = document.createElement('canvas');
+            canvas.width = 64;
+            canvas.height = 64;
+            const ctx = canvas.getContext('2d');
+            ctx.fillStyle = '#2a3038';
+            ctx.fillRect(0, 0, 64, 64);
+            ctx.fillStyle = '#e8f2fa';
+            ctx.fillRect(8, 8, 48, 48);
+            ctx.fillStyle = '#8899bb';
+            ctx.fillRect(30, 8, 4, 48);
+            ctx.fillRect(8, 30, 48, 4);
+            const tex = new THREE.CanvasTexture(canvas);
+            tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
+            tex.repeat.set(3, 3);
+            tex.colorSpace = THREE.SRGBColorSpace;
+            return tex;
+        }
+
+        const brickTexCache = {};
+        const windowTex = createWindowTexture();
+
+        function getBrickTex(color) {
+            const k = color; if (!brickTexCache[k]) brickTexCache[k] = createBrickTexture(color);
+            return brickTexCache[k];
+        }
+
+        function createDetailedBuilding(asset) {
+            const group = new THREE.Group();
+            const { x, z, w, d, h, color, style, type } = asset;
+            const isModern = style === 'modern';
+            const bodyColor = new THREE.Color(color);
+
+            const bodyGeo = new THREE.BoxGeometry(w, h, d, 8, 8, 8);
+            const bodyMat = new THREE.MeshStandardMaterial({
+                color: bodyColor,
+                roughness: isModern ? 0.22 : 0.38,
+                metalness: isModern ? 0.18 : 0.05,
+            });
+            if (!isModern && h > 4) {
+                bodyMat.map = getBrickTex(color);
+                bodyMat.roughness = 0.4;
+            }
+            const body = new THREE.Mesh(bodyGeo, bodyMat);
+            body.position.y = h / 2;
+            body.castShadow = true;
+            body.receiveShadow = true;
+            body.name = 'body';
+            group.add(body);
+
+            if (style === 'pitched' && h > 5) {
+                const roofGeo = new THREE.ConeGeometry(Math.max(w, d) * 0.72, h * 0.32, 4);
+                const roofMat = new THREE.MeshStandardMaterial({ color: '#5a3a30', roughness: 0.45, metalness: 0.1 });
+                const roof = new THREE.Mesh(roofGeo, roofMat);
+                roof.position.y = h + h * 0.16;
+                roof.rotation.y = Math.PI / 4;
+                roof.castShadow = true;
+                roof.receiveShadow = true;
+                roof.name = 'roof';
+                group.add(roof);
+            } else {
+                const parapetGeo = new THREE.BoxGeometry(w + 0.7, 0.6, d + 0.7);
+                const parapetMat = new THREE.MeshStandardMaterial({ color: '#5a5a5e', roughness: 0.3, metalness: 0.22 });
+                const parapet = new THREE.Mesh(parapetGeo, parapetMat);
+                parapet.position.y = h + 0.3;
+                parapet.name = 'parapet';
+                group.add(parapet);
+                const slabGeo = new THREE.BoxGeometry(w - 0.3, 0.18, d - 0.3);
+                const slabMat = new THREE.MeshStandardMaterial({ color: '#3a3a3d', roughness: 0.4, metalness: 0.28 });
+                const slab = new THREE.Mesh(slabGeo, slabMat);
+                slab.position.y = h + 0.08;
+                slab.name = 'roofSlab';
+                group.add(slab);
+            }
+
+            if (h > 3 && w > 5) {
+                const cols = Math.min(14, Math.floor(w / 1.8));
+                const rows = Math.min(10, Math.floor(h / 2.2));
+                const spacingX = (w - 2.4) / Math.max(cols - 1, 1);
+                const spacingY = (h - 2.6) / Math.max(rows - 1, 1);
+                const startX = -w / 2 + 1.2;
+                const startY = 1.3;
+                const winGeo = new THREE.PlaneGeometry(0.7, 1.0);
+                const winMat = new THREE.MeshStandardMaterial({
+                    map: windowTex,
+                    roughness: 0.08,
+                    metalness: 0.55,
+                    emissive: '#334455',
+                    emissiveIntensity: 0.35
+                });
+                const frameGeo = new THREE.BoxGeometry(0.85, 1.15, 0.05);
+                const frameMat = new THREE.MeshStandardMaterial({
+                    color: isModern ? '#4a4a50' : '#5a5048',
+                    roughness: 0.22,
+                    metalness: 0.5
+                });
+                for (let col = 0; col < cols; col++) {
+                    for (let row = 0; row < rows; row++) {
+                        if ((col + row + asset.id.length) % 8 === 0) continue;
+                        const wx = startX + col * spacingX;
+                        const wy = startY + row * spacingY;
+                        const frame = new THREE.Mesh(frameGeo, frameMat.clone());
+                        frame.position.set(wx, wy, d / 2 + 0.03);
+                        group.add(frame);
+                        const win = new THREE.Mesh(winGeo, winMat.clone());
+                        win.position.set(wx, wy, d / 2 + 0.07);
+                        group.add(win);
+                        if (d > 5 && (col + row) % 3 !== 0) {
+                            const frameB = new THREE.Mesh(frameGeo, frameMat.clone());
+                            frameB.position.set(wx, wy, -d / 2 - 0.03);
+                            frameB.rotation.y = Math.PI;
+                            group.add(frameB);
+                            const winB = new THREE.Mesh(winGeo, winMat.clone());
+                            winB.position.set(wx, wy, -d / 2 - 0.07);
+                            winB.rotation.y = Math.PI;
+                            group.add(winB);
+                        }
+                    }
+                }
+                if (w > 6) {
+                    const doorGeo = new THREE.BoxGeometry(2.8, 3.2, 0.2);
+                    const doorMat = new THREE.MeshStandardMaterial({ color: '#3a3028', roughness: 0.25, metalness: 0.55 });
+                    const door = new THREE.Mesh(doorGeo, doorMat);
+                    door.position.set(0, 1.6, d / 2 + 0.05);
+                    door.name = 'door';
+                    group.add(door);
+                }
+            }
+
+            if (['hospital', 'power', 'school', 'shelter'].includes(type)) {
+                const markerGeo = new THREE.SphereGeometry(0.9, 20, 20);
+                const mColor = type === 'hospital' ? '#ff7b94' : type === 'power' ? '#b69cff' : type === 'school' ?
+                    '#ffe76d' : '#50ff96';
+                const markerMat = new THREE.MeshStandardMaterial({
+                    color: mColor,
+                    roughness: 0.04,
+                    metalness: 0.5,
+                    emissive: mColor,
+                    emissiveIntensity: 0.8
+                });
+                const marker = new THREE.Mesh(markerGeo, markerMat);
+                marker.position.y = h + 2.2;
+                marker.userData = { isMarker: true, pulseBase: h + 2.2 };
+                marker.name = 'marker';
+                group.add(marker);
+            }
+            if (type === 'hospital' || type === 'command') {
+                const antGeo = new THREE.CylinderGeometry(0.1, 0.16, 5, 8);
+                const antMat = new THREE.MeshStandardMaterial({ color: '#888890', roughness: 0.12, metalness: 0.75 });
+                const ant = new THREE.Mesh(antGeo, antMat);
+                ant.position.set(w * 0.3, h + 2.8, d * 0.1);
+                ant.name = 'antenna';
+                group.add(ant);
+            }
+            if (h > 7 && Math.random() < 0.6) {
+                const acGeo = new THREE.BoxGeometry(1.4, 1.2, 1.8);
+                const acMat = new THREE.MeshStandardMaterial({ color: '#787674', roughness: 0.2, metalness: 0.55 });
+                const ac = new THREE.Mesh(acGeo, acMat);
+                ac.position.set(w * 0.28, h + 0.6, d * 0.2);
+                ac.name = 'acUnit';
+                group.add(ac);
+            }
+
+            group.position.set(x, 0, z);
+            group.userData = { asset, isBuilding: true };
+            buildingGroup.add(group);
+            buildingMeshes.push(group);
+            buildingMap.set(asset, group);
+            return group;
+        }
+        assets.forEach(a => createDetailedBuilding(a));
+
+        function createStreetLamp(x, z) {
+            const group = new THREE.Group();
+            const poleGeo = new THREE.CylinderGeometry(0.12, 0.18, 6.5, 8);
+            const poleMat = new THREE.MeshStandardMaterial({ color: '#4a4a4e', roughness: 0.25, metalness: 0.65 });
+            const pole = new THREE.Mesh(poleGeo, poleMat);
+            pole.position.y = 3.25;
+            pole.castShadow = true;
+            group.add(pole);
+            const armGeo = new THREE.BoxGeometry(2.8, 0.16, 0.16);
+            const arm = new THREE.Mesh(armGeo, poleMat);
+            arm.position.set(1.4, 6.3, 0);
+            group.add(arm);
+            const lightGeo = new THREE.BoxGeometry(1, 0.5, 0.8);
+            const lightMat = new THREE.MeshStandardMaterial({
+                color: '#faf8f0',
+                roughness: 0.08,
+                metalness: 0.2,
+                emissive: '#faf8f0',
+                emissiveIntensity: 0.35
+            });
+            const light = new THREE.Mesh(lightGeo, lightMat);
+            light.position.set(2.8, 6.1, 0);
+            group.add(light);
+            group.position.set(x, 0, z);
+            group.name = 'streetLamp';
+            scene.add(group);
+            return group;
+        }
+        for (const road of roads) {
+            for (let i = 0; i < road.pts.length - 1; i++) {
+                const [x1, z1] = road.pts[i],
+                    [x2, z2] = road.pts[i + 1];
+                const mx = (x1 + x2) / 2,
+                    mz = (z1 + z2) / 2;
+                const dx = x2 - x1,
+                    dz = z2 - z1,
+                    len = Math.sqrt(dx * dx + dz * dz);
+                const nx = -dz / len * 3,
+                    nz = dx / len * 3;
+                if (Math.random() < 0.45) createStreetLamp(mx + nx, mz + nz);
+            }
+        }
+        roads.forEach(r => {
+            const curve = new THREE.CatmullRomCurve3(r.pts.map(([x, z]) => new THREE.Vector3(x, 0.13, z)), false,
+                'catmullrom', 0.5);
+            const tubeGeo = new THREE.TubeGeometry(curve, 70, r.evacuation ? 1.8 : 1.2, 14, false);
+            const mat = new THREE.MeshStandardMaterial({
+                color: r.raised ? '#d89030' : '#4a4d52',
+                roughness: 0.28,
+                metalness: 0.1
+            });
+            const tube = new THREE.Mesh(tubeGeo, mat);
+            tube.receiveShadow = true;
+            tube.userData = { road: r, isRoad: true };
+            tube.name = 'road';
+            scene.add(tube);
+            if (r.evacuation) {
+                const dashCurve = new THREE.CatmullRomCurve3(r.pts.map(([x, z]) => new THREE.Vector3(x, 0.32, z)), false,
+                    'catmullrom', 0.5);
+                const dashGeo = new THREE.TubeGeometry(dashCurve, 70, 0.2, 8, false);
+                const dashMat = new THREE.MeshStandardMaterial({
+                    color: '#f8e060',
+                    roughness: 0.05,
+                    metalness: 0.4,
+                    emissive: '#f8e060',
+                    emissiveIntensity: 0.6
+                });
+                const dash = new THREE.Mesh(dashGeo, dashMat);
+                dash.userData = { isDash: true, road: r };
+                dash.name = 'dash';
+                scene.add(dash);
+            }
+            const swCurve = new THREE.CatmullRomCurve3(r.pts.map(([x, z]) => new THREE.Vector3(x, 0.06, z)), false,
+                'catmullrom', 0.5);
+            const swGeo = new THREE.TubeGeometry(swCurve, 50, r.evacuation ? 3.0 : 2.2, 8, false);
+            const swMat = new THREE.MeshStandardMaterial({
+                color: '#b0a8a0',
+                roughness: 0.45,
+                metalness: 0.04,
+                transparent: true,
+                opacity: 0.45,
+                depthWrite: false
+            });
+            const sw = new THREE.Mesh(swGeo, swMat);
+            sw.receiveShadow = true;
+            sw.name = 'sidewalk';
+            scene.add(sw);
+        });
+
+        const upgradeMarkers = [];
+
+        function addUpgradeMarker(x, z, toolKey) {
+            const tool = toolData[toolKey];
+            const geo = new THREE.CylinderGeometry(1.8, 2.4, 4.0, 18);
+            const mat = new THREE.MeshStandardMaterial({
+                color: tool.color,
+                roughness: 0.1,
+                metalness: 0.4,
+                emissive: tool.color,
+                emissiveIntensity: 0.45,
+                transparent: true,
+                opacity: 0.7
+            });
+            const marker = new THREE.Mesh(geo, mat);
+            marker.position.set(x, 2.0, z);
+            marker.castShadow = true;
+            marker.userData = { isUpgrade: true, tool: toolKey, baseY: 2.0 };
+            marker.name = 'upgradeMarker';
+            scene.add(marker);
+            upgradeMarkers.push(marker);
+            const ringGeo = new THREE.TorusGeometry(3.2, 0.2, 12, 36);
+            const ringMat = new THREE.MeshStandardMaterial({
+                color: tool.color,
+                roughness: 0.04,
+                metalness: 0.5,
+                emissive: tool.color,
+                emissiveIntensity: 0.55,
+                transparent: true,
+                opacity: 0.55
+            });
+            const ring = new THREE.Mesh(ringGeo, ringMat);
+            ring.rotation.x = -Math.PI / 2;
+            ring.position.set(x, 0.14, z);
+            ring.userData = { isUpgradeRing: true, baseY: 0.14 };
+            ring.name = 'upgradeRing';
+            scene.add(ring);
+            upgradeMarkers.push(ring);
+        }
+
+        const floodWaterGeo = new THREE.PlaneGeometry(190, 150, 130, 100);
+        const floodWaterMat = new THREE.MeshStandardMaterial({
+            color: '#5a6040',
+            roughness: 0.05,
+            metalness: 0.06,
+            transparent: true,
+            opacity: 0.5,
+            depthWrite: true
+        });
+        const floodWater = new THREE.Mesh(floodWaterGeo, floodWaterMat);
+        floodWater.rotation.x = -Math.PI / 2;
+        floodWater.position.y = 0.09;
+        floodWater.visible = false;
+        floodWater.name = 'floodWater';
+        scene.add(floodWater);
+
+        const foamGroup = new THREE.Group();
+        foamGroup.name = 'foam';
+        scene.add(foamGroup);
+        const foamGeo = new THREE.SphereGeometry(0.25, 8, 8);
+
+        function spawnFoam(x, z, count = 5) {
+            for (let i = 0; i < count; i++) {
+                const mat = new THREE.MeshBasicMaterial({
+                    color: '#faf8f0',
+                    transparent: true,
+                    opacity: 0.75,
+                    depthWrite: false
+                });
+                const foam = new THREE.Mesh(foamGeo, mat);
+                foam.position.set(x + (Math.random() - 0.5) * 12, 0.25, z + (Math.random() - 0.5) * 12);
+                foam.userData = { life: 0.5 + Math.random() * 0.7, maxLife: 1.2, vy: 1.8 + Math.random() * 3.5 };
+                foamGroup.add(foam);
+                foamParticles.push(foam);
+            }
+        }
+
+        function createPerson(height = 1.7) {
+            const group = new THREE.Group();
+            const bodyGeo = new THREE.CapsuleGeometry(0.22, height * 0.5, 8, 8);
+            const bodyMat = new THREE.MeshStandardMaterial({
+                color: new THREE.Color().setHSL(Math.random() * 0.1 + 0.08, 0.3, 0.2 + Math.random() * 0.5),
+                roughness: 0.5,
+                metalness: 0.05
+            });
+            const body = new THREE.Mesh(bodyGeo, bodyMat);
+            body.position.y = height * 0.35;
+            body.castShadow = true;
+            body.name = 'personBody';
+            group.add(body);
+            const headGeo = new THREE.SphereGeometry(0.14, 12, 12);
+            const headMat = new THREE.MeshStandardMaterial({
+                color: new THREE.Color().setHSL(0.08 + Math.random() * 0.06, 0.25, 0.35 + Math.random() * 0.45),
+                roughness: 0.35,
+                metalness: 0.05
+            });
+            const head = new THREE.Mesh(headGeo, headMat);
+            head.position.y = height * 0.7 + 0.16;
+            head.name = 'personHead';
+            group.add(head);
+            group.userData = {
+                isPerson: true,
+                height,
+                walkSpeed: 1.5 + Math.random() * 3,
+                targetX: null,
+                targetZ: null,
+                wanderTimer: Math.random() * 5,
+                baseY: 0,
+                bobPhase: Math.random() * Math.PI * 2,
+                alive: true
+            };
+            return group;
+        }
+
+        function createVehicle(x, z, rotY = 0) {
+            const group = new THREE.Group();
+            const bodyGeo = new THREE.BoxGeometry(3.5, 1.1, 1.8);
+            const colors = ['#dd3333', '#3344cc', '#888888', '#f5f0e0', '#225522', '#cc8833', '#333333', '#ddeeff'];
+            const bodyMat = new THREE.MeshStandardMaterial({
+                color: colors[Math.floor(Math.random() * colors.length)],
+                roughness: 0.2,
+                metalness: 0.5
+            });
+            const body = new THREE.Mesh(bodyGeo, bodyMat);
+            body.position.y = 0.9;
+            body.castShadow = true;
+            body.name = 'carBody';
+            group.add(body);
+            const cabinGeo = new THREE.BoxGeometry(2.0, 0.7, 1.6);
+            const cabinMat = new THREE.MeshStandardMaterial({
+                color: '#aaddff',
+                roughness: 0.08,
+                metalness: 0.6,
+                transparent: true,
+                opacity: 0.7
+            });
+            const cabin = new THREE.Mesh(cabinGeo, cabinMat);
+            cabin.position.set(0.3, 1.5, 0);
+            cabin.name = 'carCabin';
+            group.add(cabin);
+            const wheelGeo = new THREE.CylinderGeometry(0.4, 0.4, 0.3, 16);
+            const wheelMat = new THREE.MeshStandardMaterial({ color: '#111111', roughness: 0.6, metalness: 0.3 });
+            [
+                [-1, 0.4, 1.05],
+                [1, 0.4, 1.05],
+                [-1, 0.4, -1.05],
+                [1, 0.4, -1.05]
+            ].forEach(([wx, wy, wz]) => {
+                const wheel = new THREE.Mesh(wheelGeo, wheelMat);
+                wheel.rotation.x = Math.PI / 2;
+                wheel.position.set(wx, wy, wz);
+                wheel.name = 'wheel';
+                group.add(wheel);
+            });
+            group.position.set(x, 0.15, z);
+            group.rotation.y = rotY;
+            group.userData = {
+                isVehicle: true,
+                speed: 0.3 + Math.random() * 2,
+                direction: Math.random() > 0.5 ? 1 : -1,
+                pathIndex: Math.floor(Math.random() * roads.length),
+                pathProgress: Math.random(),
+                stuck: false
+            };
+            group.name = 'vehicle';
+            scene.add(group);
+            vehiclesList.push(group);
+            return group;
+        }
+
+        for (let i = 0; i < 30; i++) {
+            const rx = (Math.random() - 0.5) * 160;
+            const rz = (Math.random() - 0.5) * 120;
+            let onRoad = false;
+            for (const road of roads) {
+                for (let j = 0; j < road.pts.length - 1; j++) {
+                    const [x1, z1] = road.pts[j],
+                        [x2, z2] = road.pts[j + 1];
+                    const t = clamp(((rx - x1) * (x2 - x1) + (rz - z1) * (z2 - z1)) / (Math.hypot(x2 - x1, z2 - z1) ** 2 +
+                        1e-6), 0, 1);
+                    const cx = x1 + t * (x2 - x1),
+                        cz = z1 + t * (z2 - z1);
+                    if (Math.hypot(rx - cx, rz - cz) < 2.5) { onRoad = true; break; }
+                }
+                if (onRoad) break;
+            }
+            if (onRoad || Math.random() < 0.3) createVehicle(rx, rz, Math.random() * Math.PI * 2);
+        }
+
+        for (let i = 0; i < 80; i++) {
+            const px = (Math.random() - 0.5) * 150;
+            const pz = (Math.random() - 0.5) * 100;
+            let skip = false;
+            for (const a of assets) { if (Math.hypot(px - a.x, pz - a.z) < a.w / 2 + 2) { skip = true; break; } }
+            if (skip) continue;
+            const person = createPerson(1.5 + Math.random() * 0.5);
+            person.position.set(px, 0, pz);
+            person.userData.baseY = 0;
+            person.userData.origX = px;
+            person.userData.origZ = pz;
+            scene.add(person);
+            peopleList.push(person);
+        }
+
+        function updateFloodWaterVisual() {
+            if (!state.running && state.peakDepth < 0.02) { floodWater.visible = false; return; }
+            const posArr = floodWater.geometry.attributes.position.array;
+            let anyVisible = false;
+            for (let i = 0; i < posArr.length; i += 3) {
+                const x = posArr[i],
+                    z = posArr[i + 2];
+                let depth = 0;
+                for (const d of districts) {
+                    const dx = (x - d.x) / (d.w * 0.5),
+                        dz = (z - d.z) / (d.d * 0.5);
+                    depth += (d.depth || 0) * Math.exp(-(dx * dx + dz * dz) * 2.0);
+                }
+                depth = clamp(depth, 0, 1.3);
+                const wave = Math.sin(x * 0.55 + state.time * 4.0) * Math.cos(z * 0.45 + state.time * 3.2) * 0.25 * depth +
+                    Math.sin(x * 1.1 + state.time * 6.5) * 0.06 * depth;
+                posArr[i + 1] = depth * 3.0 + 0.09 + wave;
+                if (depth > 0.006) anyVisible = true;
+            }
+            floodWater.geometry.attributes.position.needsUpdate = true;
+            floodWater.geometry.computeVertexNormals();
+            floodWater.visible = anyVisible;
+            const sa = state.running ? state.stormProgress : Math.max(0, state.peakDepth * 0.65);
+            floodWater.material.opacity = clamp(sa * 0.6, 0.14, 0.62);
+            floodWater.material.color.set(new THREE.Color().lerpColors(
+                new THREE.Color('#6b6a40'),
+                new THREE.Color('#8a7a50'),
+                sa
+            ));
+            floodWater.material.roughness = 0.04 - sa * 0.03;
+        }
+
+        const maxRain = 2000;
+        const rainGeo = new THREE.BufferGeometry();
+        const rainPositions = new Float32Array(maxRain * 3);
+        const rainVelocities = new Float32Array(maxRain);
+        rainGeo.setAttribute('position', new THREE.BufferAttribute(rainPositions, 3));
+        const rainMat = new THREE.PointsMaterial({
+            color: '#c0ddf8',
+            size: 0.12,
+            transparent: true,
+            opacity: 0.5,
+            depthWrite: false,
+            blending: THREE.AdditiveBlending
+        });
+        const rainSystem = new THREE.Points(rainGeo, rainMat);
+        rainSystem.visible = false;
+        rainSystem.name = 'rain';
+        scene.add(rainSystem);
+        for (let i = 0; i < maxRain; i++) {
+            rainPositions[i * 3] = (Math.random() - 0.5) * 190;
+            rainPositions[i * 3 + 1] = Math.random() * 70 + 5;
+            rainPositions[i * 3 + 2] = (Math.random() - 0.5) * 160;
+            rainVelocities[i] = 35 + Math.random() * 60;
+        }
+        rainGeo.attributes.position.needsUpdate = true;
+
+        const debrisGroup = new THREE.Group();
+        debrisGroup.name = 'debris';
+        scene.add(debrisGroup);
+
+        function spawnDebris(x, z, count = 5) {
+            for (let i = 0; i < count; i++) {
+                const geo = new THREE.BoxGeometry(0.2 + Math.random() * 1.8, 0.08 + Math.random() * 0.18, 0.15 + Math.random() *
+                    0.7);
+                const mat = new THREE.MeshStandardMaterial({
+                    color: new THREE.Color().setHSL(0.08 + Math.random() * 0.1, 0.06, 0.15 + Math.random() * 0.5),
+                    roughness: 0.45,
+                    metalness: 0.08
+                });
+                const debris = new THREE.Mesh(geo, mat);
+                debris.position.set(x + (Math.random() - 0.5) * 16, 0.35 + Math.random() * 2, z + (Math.random() - 0.5) * 16);
+                debris.rotation.set(Math.random() * Math.PI * 2, Math.random() * Math.PI * 2, Math.random() * Math.PI * 2);
+                debris.userData = {
+                    life: 2.5 + Math.random() * 8,
+                    maxLife: 10,
+                    vy: 0.15 + Math.random() * 1.0,
+                    vx: (Math.random() - 0.5) * 2,
+                    vz: (Math.random() - 0.5) * 2,
+                    rotSpeed: (Math.random() - 0.5) * 4
+                };
+                debris.castShadow = true;
+                debris.name = 'debris';
+                debrisGroup.add(debris);
+                debrisParticles.push(debris);
+            }
+        }
+
+        const smokeGroup = new THREE.Group();
+        smokeGroup.name = 'smoke';
+        scene.add(smokeGroup);
+
+        function spawnSmoke(x, y, z, intensity = 0.3) {
+            const mat = new THREE.MeshBasicMaterial({
+                color: '#887766',
+                transparent: true,
+                opacity: 0.35 * intensity,
+                depthWrite: false
+            });
+            const smoke = new THREE.Mesh(new THREE.SphereGeometry(0.35, 6, 6), mat);
+            smoke.position.set(x + (Math.random() - 0.5) * 6, y, z + (Math.random() - 0.5) * 6);
+            smoke.userData = {
+                life: 2 + Math.random() * 4,
+                maxLife: 6,
+                vy: 1.2 + Math.random() * 3.5,
+                spread: (Math.random() - 0.5) * 2
+            };
+            smoke.name = 'smoke';
+            smokeGroup.add(smoke);
+            smokeParticles.push(smoke);
+        }
+
+        const vegetationGroup = new THREE.Group();
+        vegetationGroup.name = 'vegetation';
+        scene.add(vegetationGroup);
+        for (let i = 0; i < 120; i++) {
+            const tx = (Math.random() - 0.5) * 175;
+            const tz = (Math.random() - 0.5) * 135;
+            const dist = Math.hypot(tx, tz);
+            if (dist < 7) continue;
+            let skip = false;
+            for (const a of assets) { if (Math.hypot(tx - a.x, tz - a.z) < a.w / 2 + 4) { skip = true; break; } }
+            if (skip) continue;
+            const tree = new THREE.Group();
+            const trunkGeo = new THREE.CylinderGeometry(0.16, 0.3, 3.5, 8);
+            const trunk = new THREE.Mesh(trunkGeo, new THREE.MeshStandardMaterial({
+                color: '#6b4a3a', roughness: 0.65,
+                metalness: 0.05
+            }));
+            trunk.position.y = 1.75;
+            trunk.castShadow = true;
+            tree.add(trunk);
+            const topGeo = new THREE.ConeGeometry(1.4, 4.8, 10, 4);
+            const top = new THREE.Mesh(topGeo, new THREE.MeshStandardMaterial({
+                color: new THREE.Color().setHSL(0.18 + Math.random() * 0.12, 0.5, 0.18 + Math.random() * 0.28),
+                roughness: 0.45,
+                metalness: 0.03
+            }));
+            top.position.y = 4.5;
+            top.castShadow = true;
+            top.receiveShadow = true;
+            tree.add(top);
+            tree.position.set(tx, 0, tz);
+            tree.scale.setScalar(0.5 + Math.random() * 1.6);
+            tree.name = 'tree';
+            vegetationGroup.add(tree);
+        }
+        for (let i = 0; i < 180; i++) {
+            const bx = (Math.random() - 0.5) * 165;
+            const bz = (Math.random() - 0.5) * 125;
+            let skip = false;
+            for (const a of assets) { if (Math.hypot(bx - a.x, bz - a.z) < a.w / 2 + 2.5) { skip = true; break; } }
+            if (skip) continue;
+            const bush = new THREE.Mesh(new THREE.SphereGeometry(0.9, 8, 6), new THREE.MeshStandardMaterial({
+                color: new THREE.Color().setHSL(0.18 + Math.random() * 0.16, 0.45, 0.18 + Math.random() * 0.28),
+                roughness: 0.5,
+                metalness: 0.02
+            }));
+            bush.position.set(bx, 0.35, bz);
+            bush.scale.setScalar(0.3 + Math.random() * 1.0);
+            bush.castShadow = true;
+            bush.receiveShadow = true;
+            bush.name = 'bush';
+            vegetationGroup.add(bush);
+        }
+
+        function clamp(v, min, max) { return Math.max(min, Math.min(max, v)); }
+
+        function lerp(a, b, t) { return a + (b - a) * t; }
+
+        function nearestDistrict(x, z) {
+            let best = districts[0],
+                bd = Infinity;
+            for (const d of districts) {
+                const dist = Math.hypot(x - d.x, z - d.z); if (dist < bd) {
+                    best = d;
+                    bd = dist;
+                }
+            }
+            return best;
+        }
+
+        function distanceToRiver(x, z) {
+            let min = Infinity;
+            for (let i = 0; i < riverPts3D.length - 1; i++) {
+                const [x1, z1] = riverPts3D[i],
+                    [x2, z2] = riverPts3D[i + 1];
+                const dx = x2 - x1,
+                    dz = z2 - z1,
+                    len = dx * dx + dz * dz || 1;
+                const t = clamp(((x - x1) * dx + (z - z1) * dz) / len, 0, 1);
+                min = Math.min(min, Math.hypot(x - (x1 + t * dx), z - (z1 + t * dz)));
+            }
+            return min;
+        }
+
+        function getDistrictRisk(d) { return clamp(d.risk + (d.depth || 0) * 0.44 - d.protection * 0.42, 0, 1); }
+
+        function getAssetRisk(a) {
+            const d = nearestDistrict(a.x, a.z);
+            const crit = ['hospital', 'power', 'school'].includes(a.type) ? 0.07 : 0;
+            return clamp(a.vuln * 0.38 + getDistrictRisk(d) * 0.30 + (a.depth || 0) * 0.48 + a.damage * 0.28 + crit - a
+                .protection * 0.48, 0, 1);
+        }
+
+        function formatMoney(n) {
+            return n >= 1000000 ? '$' + (n / 1000000).toFixed(2) + 'M' : '$' + Math.round(n / 1000) +
+                'k';
+        }
+
+        function formatPeople(n) { return n >= 1000 ? (n / 1000).toFixed(1) + 'k' : Math.round(n).toString(); }
+
+        function depthMeters(d) { return (d * 2.1).toFixed(1) + ' m'; }
+
+        function damageLabel(v) { return v > 0.62 ? 'Severe' : v > 0.36 ? 'Moderate' : v > 0.16 ? 'Light' : 'Minimal'; }
+
+        function spend(cost, env) {
+            state.budget -= cost;
+            state.spent += cost;
+            state.environment = clamp(state.environment + env, 0, 100);
+        }
+
+        function placeUpgradeAt(worldPos, asset = null) {
+            const tool = toolData[state.selectedTool];
+            if (state.budget < tool.cost) { showToast('⚠ Insufficient budget'); return; }
+            if (['asset', 'hospital', 'school'].includes(tool.target)) {
+                if (!asset) { showToast('Click a building for this upgrade'); return; }
+                if (tool.target === 'hospital' && asset.type !== 'hospital') return;
+                if (tool.target === 'school' && asset.type !== 'school') return;
+                state.lastUndo = {
+                    type: 'asset', asset, prevProtection: asset.protection, prevX: asset.x, prevZ: asset.z,
+                    prevElev: asset.elev, prevUpgraded: asset.upgraded
+                };
+                asset.protection = clamp(asset.protection + tool.effect, 0, 0.94);
+                asset.upgraded = true;
+                if (state.selectedTool === 'schoolRelocate') {
+                    asset.x = 40;
+                    asset.z = 42;
+                    asset.elev = 0.74;
+                }
+                spend(tool.cost, tool.env);
+                addUpgradeMarker(asset.x, asset.z, state.selectedTool);
+                upgrades.push({ tool: state.selectedTool, x: asset.x, z: asset.z, radius: 26, asset });
+                spawnFoam(asset.x, asset.z, 10);
+                updateAssetPanel(asset);
+                updateBuildingPosition(asset);
+                showToast(tool.name + ' applied');
+                return;
+            }
+            const { x, z } = worldPos;
+            if (tool.target === 'coast' && z < 36) { showToast('Place near the coast'); return; }
+            const prevDistrictStates = districts.map(d => ({ d, protection: d.protection }));
+            const prevAssetStates = assets.map(a => ({ a, protection: a.protection }));
+            state.lastUndo = { type: 'area', x, z, tool: state.selectedTool, prevDistrictStates, prevAssetStates };
+            spend(tool.cost, tool.env);
+            const radius = state.selectedTool === 'mangroves' ? 42 : state.selectedTool === 'seawall' ? 36 : 30;
+            upgrades.push({ tool: state.selectedTool, x, z, radius });
+            addUpgradeMarker(x, z, state.selectedTool);
+            for (const d of districts) {
+                const dist = Math.hypot(d.x - x, d.z - z); if (dist < radius) d.protection = clamp(d
+                    .protection + tool.effect * (1 - dist / radius), 0, 0.75);
+            }
+            for (const a of assets) {
+                const dist = Math.hypot(a.x - x, a.z - z); if (dist < radius) a.protection = clamp(a
+                    .protection + tool.effect * (1 - dist / radius) * 0.4, 0, 0.90);
+            }
+            spawnFoam(x, z, 8);
+            showToast(tool.name + ' placed');
+        }
+
+        function undoLast() {
+            if (!state.lastUndo) { showToast('Nothing to undo'); return; }
+            const undo = state.lastUndo;
+            if (undo.type === 'asset') {
+                undo.asset.protection = undo.prevProtection;
+                undo.asset.x = undo.prevX;
+                undo.asset.z = undo.prevZ;
+                undo.asset.elev = undo.prevElev;
+                undo.asset.upgraded = undo.prevUpgraded;
+                updateBuildingPosition(undo.asset); const tool = toolData[state.selectedTool] || Object.values(toolData)[0];
+                state.budget += tool.cost;
+                state.spent -= tool.cost;
+                state.environment = clamp(state.environment - (tool.env || 0), 0, 100);
+            } else if (undo.type === 'area') {
+                for (const { d, protection } of undo.prevDistrictStates) d.protection =
+                    protection; for (const { a, protection } of undo.prevAssetStates) a.protection = protection; const tool =
+                        toolData[undo.tool] || Object.values(toolData)[0];
+                state.budget += tool.cost;
+                state.spent -= tool.cost;
+                state.environment = clamp(state.environment - (tool.env || 0), 0, 100); const idx = upgrades.findIndex(u => u
+                    .tool === undo.tool && Math.abs(u.x - undo.x) < 2 && Math.abs(u.z - undo.z) < 2); if (idx >= 0) upgrades
+                        .splice(idx, 1);
+            }
+            const lastMarkers = upgradeMarkers.splice(-2, 2);
+            lastMarkers.forEach(m => {
+                scene.remove(m);
+                m.geometry?.dispose();
+                m.material?.dispose();
+            });
+            state.lastUndo = null;
+            showToast('Undone');
+        }
+
+        function updateBuildingPosition(asset) {
+            const group = buildingMap.get(asset); if (group) {
+                group.position.set(asset.x,
+                    0, asset.z);
+                group.userData.asset = asset;
+            }
+        }
+
+        function selectAsset(asset) {
+            state.selectedAsset = asset;
+            infoPanel.classList.add('show');
+            updateAssetPanel(asset);
+        }
+
+        function updateAssetPanel(asset) {
+            const risk = getAssetRisk(asset); const rc = risk > 0.68 ? 'var(--red)' : risk > 0.44 ? 'var(--yellow)' :
+                'var(--green)';
+            assetDetails.innerHTML =
+                `<div style="font-size:9px;"><strong>${asset.icon} ${asset.name}</strong><br>Type: ${asset.type} | Pop: ${asset.pop.toLocaleString()}<br>Risk: <b style="color:${rc}">${Math.round(risk * 100)}%</b> | Depth: ${depthMeters(asset.depth || 0)}<br>Damage: ${Math.round(asset.damage * 100)}% | Protection: ${Math.round(asset.protection * 100)}%<br>Rec: <span style="color:var(--cyan)">${asset.rec}</span></div>
+            <button class="btn btn-accent btn-sm" style="width:100%;margin-top:4px;" id="applyRecBtn">Apply: ${asset.rec}</button>`;
+            const btn = document.getElementById('applyRecBtn'); if (btn) btn.onclick = () => {
+                const tk = Object.keys(
+                    toolData).find(k => toolData[k].name === asset.rec) || 'barrier';
+                state.selectedTool = tk;
+                renderToolGrid();
+                placeUpgradeAt({ x: asset.x, z: asset.z }, asset);
+            };
+        }
+
+        function calculateStats() {
+            let tp = 0,
+                pp = 0,
+                rk = 0,
+                dm = 0,
+                sv = 0,
+                fl = 0,
+                peopleSafe = 0,
+                totalPeople = peopleList.length; for (const a of assets) {
+                    const r = getAssetRisk(a),
+                        p = clamp(1 - r + a.protection * 0.18, 0, 1);
+                    tp += a.pop;
+                    pp += a.pop * p;
+                    rk += r;
+                    dm += a.damage; if (r < 0.58 && a.damage < 0.42) sv++; if (r > 0.72 || a.damage > 0.65) fl++;
+                } const ar = rk /
+                    assets.length,
+                    ad = dm / assets.length; let es = 68; for (const r of roads) {
+                        if (!r.evacuation) continue; let w = 0; for (
+                            const p of r.pts) w += nearestDistrict(p[0], p[1]).depth || 0;
+                        w /= r.pts.length;
+                        es += r.raised ? 7 : 0;
+                        es -= w * 20;
+                    } const sh = assets.find(a => a.type === 'shelter'); if (sh) es += sh.protection * 9;
+            es = clamp(es, 0, 100); const res = clamp(100 - ar * 52 - ad * 28 + es * 0.16 + state.environment * 0.04, 0,
+                100); let wk = districts[0]; for (const d of districts) {
+                    if (getDistrictRisk(d) > getDistrictRisk(wk)) wk =
+                        d;
+                }
+            peopleSafe = peopleList.filter(p => p.userData.alive).length;
+            return {
+                resilience: res, totalPop: tp, protectedPop: pp, avgRisk: ar, avgDamage: ad, evacScore: es,
+                saved: sv, failures: fl, peakDepth: state.peakDepth, weakest: wk.name, peopleSafe: totalPeople > 0 ? Math
+                    .round(peopleSafe / totalPeople * 100) : 100
+            };
+        }
+
+        function updateUI() {
+            const s = calculateStats();
+            document.getElementById('resilienceVal').textContent = Math.round(s.resilience) + '%';
+            document.getElementById('protectedVal').textContent = formatPeople(s.protectedPop);
+            document.getElementById('damageVal').textContent = damageLabel(s.avgDamage);
+            document.getElementById('budgetVal').textContent = formatMoney(state.budget);
+            document.getElementById('depthValSm').textContent = depthMeters(s.peakDepth);
+            document.getElementById('depthVal').textContent = depthMeters(s.peakDepth);
+            document.getElementById('peopleSafeVal').textContent = s.peopleSafe + '%';
+            document.getElementById('progressFill').style.width = Math.round(state.stormProgress * 100) + '%';
+            document.getElementById('timelineText').textContent = state.running ? 'T+' + Math.floor(state.elapsed / 60) + ':' +
+                String(Math.floor(state.elapsed % 60)).padStart(2, '0') : state.resultShown ? 'Complete' : 'Ready';
+            const bp = document.getElementById('budgetVal').parentElement;
+            bp.classList.toggle('danger', state.budget < 200000);
+            bp.classList.toggle('warning', state.budget >= 200000 && state.budget < 500000);
+            updateFloodWaterVisual();
+        }
+
+        function showReport() {
+            const s = calculateStats(),
+                sc = Math.round(s.resilience);
+            document.getElementById('reportTitle').textContent = sc >= 76 ? '🏆 City Resilient' : sc >= 54 ?
+                '⚠ Partial Success' : '❌ Flood Overwhelmed';
+            document.getElementById('reportSummary').textContent = sc >= 76 ? 'Your plan protected critical infrastructure.' :
+                sc >= 54 ? 'Several districts need stronger defenses.' : 'Floodwater overwhelmed key areas.';
+            document.getElementById('reportGrid').innerHTML = `
+            <div class="stat-pill"><small>Score</small><strong>${sc}%</strong></div>
+            <div class="stat-pill"><small>Protected</small><strong>${formatPeople(s.protectedPop)}</strong></div>
+            <div class="stat-pill"><small>Damage</small><strong>${damageLabel(s.avgDamage)}</strong></div>
+            <div class="stat-pill"><small>People Safe</small><strong>${s.peopleSafe}%</strong></div>
+            <div class="stat-pill"><small>Spent</small><strong>${formatMoney(state.spent)}</strong></div>
+            <div class="stat-pill"><small>Peak Depth</small><strong>${depthMeters(s.peakDepth)}</strong></div>
+            <div class="stat-pill"><small>Weakest</small><strong>${s.weakest}</strong></div>`;
+            reportModal.classList.add('show');
+        }
+
+        function resetCity() {
+            state.running = false;
+            state.paused = false;
+            state.elapsed = 0;
+            state.stormProgress = 0;
+            state.budget = state.initialBudget;
+            state.spent = 0;
+            state.environment = 68;
+            state.resultShown = false;
+            state.peakDepth = 0;
+            state.selectedAsset = null;
+            state.lastUndo = null;
+            state.lightningFlash = 0;
+            state.thunderRumble = 0;
+            upgrades.length = 0; for (const d of districts) {
+                d.depth = 0;
+                d.protection = 0;
+            } for (const r of roads) r.raised = false; for (const a of assets) {
+                a.protection = a
+                    .baseProt;
+                a.damage = 0;
+                a.depth = 0;
+                a.upgraded = false; if (a.id === 'school') {
+                    a.x = -14;
+                    a.z = -37;
+                    a.elev = 0.28;
+                }
+                updateBuildingPosition(a);
+                updateBuildingDamageVisual(a);
+            }
+            infoPanel.classList.remove('show');
+            reportModal.classList.remove('show'); for (const m of upgradeMarkers) {
+                scene.remove(m);
+                m.geometry?.dispose();
+                m.material?.dispose();
+            }
+            upgradeMarkers.length = 0;
+            foamParticles.length = 0;
+            foamGroup.clear();
+            debrisParticles.length = 0;
+            debrisGroup.clear();
+            smokeParticles.length = 0;
+            smokeGroup.clear();
+            rainSystem.visible = false;
+            floodWater.visible = false; for (const p of peopleList) {
+                p.userData.alive = true;
+                p.userData.targetX = null;
+                p.userData.targetZ = null;
+                p.position.set(p.userData.origX, 0, p.userData.origZ);
+                p.visible = true;
+            } for (const v of vehiclesList) {
+                v.userData.stuck = false;
+                v.position.y = 0.15;
+            }
+            setView('orbit');
+            showToast('City reset');
+        }
+
+        function showToast(text) {
+            toastEl.textContent = text;
+            toastEl.classList.add('show');
+            clearTimeout(showToast._t);
+            showToast._t = setTimeout(() => toastEl.classList.remove('show'), 1500);
+        }
+
+        function setView(view) {
+            if (view === 'walk') { toggleWalkMode(); return; }
+            state.isWalking = false;
+            controls.enabled = true;
+            crosshair.style.display = 'none';
+            walkHint.style.display = 'none';
+            document.getElementById('walkBtn').textContent = '🚶 Walk';
+            renderer.domElement.style.cursor = 'grab';
+            controls.autoRotate = false;
+            state.view = view;
+            document.querySelectorAll('.camera-dock button').forEach(b => b.classList.toggle('active', b.dataset.view ===
+                view)); const target = new THREE.Vector3(2, 0, 4); const pos = new THREE.Vector3(); switch (view) {
+                    case 'top':
+                        pos.set(0, 85, 4);
+                        target.set(0, 0, 4); break; case 'street':
+                        pos.set(20, 3.5, -20);
+                        target.set(8, 2, -14); break; case 'coast':
+                        pos.set(-10, 22, 65);
+                        target.set(-5, 0, 48); break; default:
+                        pos.set(64, 48, 82);
+                        target.set(2, 0, 4);
+                }
+            controls.target.copy(target);
+            camera.position.copy(pos);
+            controls.update();
+        }
+
+        const keys = {};
+        let walkModeActive = false;
+
+        function toggleWalkMode() {
+            walkModeActive = !walkModeActive;
+            state.isWalking = walkModeActive; if (walkModeActive) {
+                controls.enabled = false;
+                crosshair.style.display = 'block';
+                walkHint.style.display = 'block';
+                document.getElementById('walkBtn').textContent = '🚶 Exit Walk';
+                renderer.domElement.style.cursor = 'none';
+                camera.position.set(10, 2.5, -10);
+                state.view = 'walk';
+                document.querySelectorAll('.camera-dock button').forEach(b => b.classList.toggle('active', b.dataset.view ===
+                    'walk'));
+                renderer.domElement.requestPointerLock();
+            } else {
+                controls.enabled = true;
+                crosshair.style.display = 'none';
+                walkHint.style.display = 'none';
+                document.getElementById('walkBtn').textContent = '🚶 Walk';
+                renderer.domElement.style.cursor = 'grab';
+                state.view = 'orbit';
+                document.querySelectorAll('.camera-dock button').forEach(b => b.classList.toggle('active', b.dataset.view ===
+                    'orbit'));
+                document.exitPointerLock();
+                setView('orbit');
+            }
+        }
+        document.addEventListener('keydown', (e) => { keys[e.code] = true; });
+        document.addEventListener('keyup', (e) => { keys[e.code] = false; });
+        document.addEventListener('pointerlockchange', () => {
+            if (!document.pointerLockElement && walkModeActive) {
+                walkModeActive = false;
+                state.isWalking = false;
+                controls.enabled = true;
+                crosshair.style.display = 'none';
+                walkHint.style.display = 'none';
+                document.getElementById('walkBtn').textContent = '🚶 Walk';
+                renderer.domElement.style.cursor = 'grab';
+                state.view = 'orbit';
+            }
+        });
+        document.addEventListener('mousemove', (e) => {
+            if (!walkModeActive || !document.pointerLockElement) return; const
+                sensitivity = 0.002;
+            camera.rotation.y -= e.movementX * sensitivity;
+            camera.rotation.x -= e.movementY * sensitivity;
+            camera.rotation.x = clamp(camera.rotation.x, -Math.PI / 2.2, Math.PI / 2.2);
+        });
+
+        function updateWalkMovement(dt) {
+            if (!walkModeActive || !document.pointerLockElement) return; const speed = 12 * dt;
+            const forward = new THREE.Vector3(0, 0, -1).applyQuaternion(camera.quaternion);
+            forward.y = 0;
+            forward.normalize(); const right = new THREE.Vector3(1, 0, 0).applyQuaternion(camera.quaternion);
+            right.y = 0;
+            right.normalize(); const move = new THREE.Vector3(); if (keys['KeyW']) move.add(forward); if (keys['KeyS']) move
+                .add(forward.clone().multiplyScalar(-1)); if (keys['KeyA']) move.add(right.clone().multiplyScalar(-1)); if (
+                keys['KeyD']) move.add(right); if (move.length() > 0) move.normalize().multiplyScalar(speed); if (keys[
+                    'Space']) move.y += speed; if (keys['ShiftLeft'] || keys['ShiftRight']) move.y -= speed;
+            camera.position.add(move);
+            camera.position.y = Math.max(0.3, camera.position.y);
+            camera.position.x = clamp(camera.position.x, -95, 95);
+            camera.position.z = clamp(camera.position.z, -68, 75);
+        }
+
+        function renderToolGrid() {
+            toolGrid.innerHTML = ''; for (const [key, t] of Object.entries(toolData)) {
+                const chip =
+                    document.createElement('div');
+                chip.className = 'tool-chip' + (key === state.selectedTool ? ' active' : '');
+                chip.innerHTML =
+                    `<span class="icon">${t.icon}</span><b>${t.name}</b><br><span class="cost">${formatMoney(t.cost)}</span>`;
+                chip.onclick = () => {
+                    state.selectedTool = key;
+                    renderToolGrid();
+                    showToast(t.name + ' selected');
+                };
+                toolGrid.appendChild(chip);
+            }
+        }
+
+        function updateSimulation(dt) {
+            state.elapsed += dt * state.speed;
+            state.stormProgress = clamp(state.elapsed / 90, 0, 1); const curve = state.stormProgress * state.stormProgress * (
+                3 - 2 * state.stormProgress); const sp = state.surge * curve; const rp = state.rainfall * curve; for (const d of
+                districts) {
+                const ce = clamp((d.z - 14) / 56, 0, 1); const re = clamp(1 - distanceToRiver(d.x, d.z) / 45, 0,
+                    1); const ll = clamp(1 - d.elevation, 0, 1); const cd = clamp((upgrades.filter(u => u.tool === 'seawall')
+                        .reduce((v, u) => v + (1 - Math.hypot(d.x - u.x, d.z - u.z) / (u.radius * 1.3)) * 1.2, 0) + upgrades
+                            .filter(u => u.tool === 'mangroves').reduce((v, u) => v + (1 - Math.hypot(d.x - u.x, d.z - u.z) / (u
+                                .radius * 1.4)) * 1.1, 0)), 0, 1.15); const dr = clamp((upgrades.filter(u => u.tool ===
+                                    'drainage').reduce((v, u) => v + (1 - Math.hypot(d.x - u.x, d.z - u.z) / (u.radius * 1.2)), 0) +
+                                    upgrades.filter(u => u.tool === 'pump').reduce((v, u) => v + (1 - Math.hypot(d.x - u.x, d.z - u.z) / (
+                                        u.radius * 1.1)) * 1.15, 0)), 0, 1.2); const si = sp * ce * (0.8 - cd * 0.48); const ri = rp * ll * (
+                                            0.68 - dr * 0.32); const rvi = re * rp * 0.2;
+                d.depth = lerp(d.depth, clamp(si + ri + rvi - d.protection * 0.44, 0, 1.15), 0.042);
+            }
+            state.peakDepth = Math.max(state.peakDepth, ...districts.map(d => d.depth || 0)); for (const a of assets) {
+                const d =
+                    nearestDistrict(a.x, a.z); const br = upgrades.filter(u => u.tool === 'barrier').reduce((v, u) => v + (1 -
+                        Math.hypot(a.x - u.x, a.z - u.z) / (u.radius * 0.85)) * 0.11, 0); const loc = clamp((d.depth || 0) -
+                            a.elev * 0.13 - a.protection * 0.27 - br, 0, 1);
+                a.depth = lerp(a.depth, loc, 0.07); const risk = getAssetRisk(a); if (loc > 0.08 && risk > 0.40) a.damage =
+                    clamp(a.damage + dt * Math.pow(loc + 0.04, 1.2) * risk * 0.05, 0, 1); else a.damage = clamp(a.damage - dt *
+                        0.008, 0, 1);
+                updateBuildingDamageVisual(a); if (a.damage > 0.25 && Math.random() < dt * a.damage * 0.7) spawnSmoke(a.x, a.h *
+                    0.6, a.z, a.damage); if (a.depth > 0.18 && Math.random() < dt * a.depth * 1.2) spawnDebris(a.x, a.z, Math
+                        .floor(a.depth * 4));
+            } if (state.elapsed >= 90 && !state.resultShown) {
+                state.running = false;
+                state.resultShown = true;
+                showReport();
+            } if (state.stormProgress > 0.3 && Math.random() < dt * state.stormProgress * 0.1) {
+                state
+                    .lightningFlash = 0.4 + Math.random() * 0.6;
+                state.thunderRumble = 0.3 + Math.random() * 0.7;
+            } if (state.lightningFlash > 0) state.lightningFlash = Math
+                .max(0, state.lightningFlash - dt * 3.5); if (state.thunderRumble > 0) state.thunderRumble = Math.max(0, state
+                    .thunderRumble - dt * 1.5);
+        }
+
+        function updateBuildingDamageVisual(asset) {
+            const group = buildingMap.get(asset); if (!group) return; const body =
+                group.children.find(c => c.name === 'body'); if (body?.material) {
+                    const bc = new THREE.Color(asset.color);
+                    body.material.color.copy(bc).lerp(new THREE.Color('#3a1a10'), asset.damage * 0.7);
+                    body.material.emissive = body.material.emissive || new THREE.Color();
+                    body.material.emissive.set(asset.damage > 0.4 ? '#1a0401' : '#000');
+                    body.material.emissiveIntensity = asset.damage * 0.5;
+                    body.material.roughness = 0.25 + asset.damage * 0.5;
+                }
+        }
+
+        function updatePeople(dt) {
+            const sa = state.running ? state.stormProgress : 0;
+            for (const person of peopleList) {
+                if (!person.userData.alive) { person.visible = false; continue; }
+                const px = person.position.x,
+                    pz = person.position.z;
+                const d = nearestDistrict(px, pz);
+                const depth = d.depth || 0;
+                if (depth > 0.35 && sa > 0.3) {
+                    let bestDist = Infinity,
+                        bestX = person.userData.origX,
+                        bestZ = person.userData.origZ;
+                    for (const dd of districts) {
+                        if ((dd.depth || 0) < 0.25 && dd.elevation > 0.3) {
+                            const dist = Math.hypot(px - dd.x, pz - dd.z); if (dist < bestDist) {
+                                bestDist = dist;
+                                bestX = dd.x + (Math.random() - 0.5) * dd.w;
+                                bestZ = dd.z + (Math.random() - 0.5) * dd.d;
+                            }
+                        }
+                    }
+                    const shelter = assets.find(a => a.type === 'shelter'); if (shelter && Math.hypot(px - shelter.x, pz - shelter
+                        .z) < 60) {
+                        bestX = shelter.x + (Math.random() - 0.5) * shelter.w;
+                        bestZ = shelter.z + (Math.random() - 0.5) * shelter.d;
+                    }
+                    person.userData.targetX = bestX;
+                    person.userData.targetZ = bestZ;
+                }
+                if (person.userData.targetX !== null) {
+                    const tdx = person.userData.targetX - px,
+                        tdz = person.userData.targetZ - pz;
+                    const tdist = Math.hypot(tdx, tdz); if (tdist < 1.5) {
+                        person.userData.targetX = null;
+                        person.userData.targetZ = null;
+                    } else {
+                        const spd = person.userData.walkSpeed * (1 + sa * 2) *
+                            dt; const nx = tdx / tdist,
+                                nz = tdz / tdist;
+                        person.position.x += nx * spd;
+                        person.position.z += nz * spd;
+                        person.rotation.y = Math.atan2(nx, nz);
+                    }
+                } else {
+                    person.userData.wanderTimer -= dt; if (person.userData.wanderTimer <= 0) {
+                        person.userData.wanderTimer = 2 + Math.random() * 6;
+                        person.userData.targetX = px + (Math.random() - 0.5) * 25;
+                        person.userData.targetZ = pz + (Math.random() - 0.5) * 25;
+                        person.userData.targetX = clamp(person.userData.targetX, -90, 90);
+                        person.userData.targetZ = clamp(person.userData.targetZ, -60, 65);
+                    }
+                }
+                person.userData.baseY = (d.depth || 0) * 2.8;
+                person.position.y = person.userData.baseY + Math.abs(Math.sin(state.time * 3 + person.userData.bobPhase)) *
+                    0.08;
+                if (depth > 0.8 && Math.random() < dt * depth * 2) person.userData.alive = false;
+                person.position.x = clamp(person.position.x, -95, 95);
+                person.position.z = clamp(person.position.z, -70, 75);
+            }
+        }
+
+        function updateVehicles(dt) {
+            const sa = state.running ? state.stormProgress : 0;
+            for (const vehicle of vehiclesList) {
+                if (vehicle.userData.stuck) {
+                    vehicle.position.y = 0.15 + (nearestDistrict(vehicle.position.x, vehicle.position
+                        .z).depth || 0) * 1.5; continue;
+                }
+                const d = nearestDistrict(vehicle.position.x, vehicle.position.z);
+                const depth = d.depth || 0; if (depth > 0.5 && sa > 0.3) { vehicle.userData.stuck = true; continue; }
+                vehicle.userData.pathProgress += vehicle.userData.speed * dt * vehicle.userData.direction * 0.02;
+                if (vehicle.userData.pathProgress > 1 || vehicle.userData.pathProgress < 0) vehicle.userData.direction *= -1;
+                vehicle.userData.pathProgress = clamp(vehicle.userData.pathProgress, 0, 0.999);
+                const road = roads[vehicle.userData.pathIndex % roads.length];
+                const totalSegs = road.pts.length - 1;
+                const segFloat = vehicle.userData.pathProgress * totalSegs;
+                const segIdx = Math.min(Math.floor(segFloat), totalSegs - 1);
+                const segT = segFloat - segIdx;
+                const [x1, z1] = road.pts[segIdx],
+                    [x2, z2] = road.pts[Math.min(segIdx + 1, totalSegs)];
+                const cx = x1 + segT * (x2 - x1),
+                    cz = z1 + segT * (z2 - z1);
+                vehicle.position.x = cx;
+                vehicle.position.z = cz;
+                vehicle.rotation.y = Math.atan2(x2 - x1, z2 - z1) + (vehicle.userData.direction < 0 ? Math.PI : 0);
+                vehicle.position.y = 0.15 + depth * 0.5;
+            }
+        }
+
+        const clock = new THREE.Clock();
+        let lastUIUpdate = 0;
+
+        function animate() {
+            requestAnimationFrame(animate); const dt = Math.min(0.08, clock.getDelta());
+            state.time += dt; if (state.isWalking) updateWalkMovement(dt); else controls.update();
+            updatePeople(dt);
+            updateVehicles(dt);
+            waveRings.forEach(r => {
+                r.position.z = r.userData.baseZ + Math.sin(state.time * 1.4 + r.userData.phase) * 2.5;
+                r.material.opacity = 0.2 + Math.sin(state.time * 1.6 + r.userData.phase) * 0.06;
+            });
+            upgradeMarkers.forEach(m => {
+                if (m.userData.isUpgrade) m.position.y = m.userData.baseY + Math.sin(state.time *
+                    2.6 + m.position.x) * 0.6; if (m.userData.isUpgradeRing) m.scale.setScalar(1 + Math.sin(state.time * 2.0 +
+                        m.position.x) * 0.08);
+            });
+            buildingMeshes.forEach(g => {
+                g.children.forEach(c => {
+                    if (c.userData?.isMarker) {
+                        c.position.y = c
+                            .userData.pulseBase + Math.sin(state.time * 2.4 + g.position.x) * 1.4;
+                        c.scale.setScalar(1 + Math.sin(state.time * 2.6 + g.position.z) * 0.18);
+                    }
+                });
+            }); if (state
+                .running && state.stormProgress > 0.02) {
+                rainSystem.visible = true; const ar = Math.floor(80 + state
+                    .rainfall * 600); for (let i = 0; i < maxRain; i++) {
+                        if (i < ar) {
+                            rainPositions[i * 3 + 1] -=
+                                rainVelocities[i] * dt; if (rainPositions[i * 3 + 1] < 0) {
+                                    rainPositions[i * 3 + 1] = 50 + Math
+                                        .random() * 30;
+                                    rainPositions[i * 3] = (Math.random() - 0.5) * 190;
+                                    rainPositions[i * 3 + 2] = (Math.random() - 0.5) * 160;
+                                }
+                        } else rainPositions[i * 3 + 1] = -
+                            20;
+                    }
+                rainGeo.attributes.position.needsUpdate = true;
+                rainMat.opacity = clamp(state.stormProgress * 0.6, 0.06, 0.6);
+            } else rainSystem.visible = false; for (let i =
+                foamParticles.length - 1; i >= 0; i--) {
+                const f = foamParticles[i];
+                f.userData.life -= dt;
+                f.position.y += f.userData.vy * dt;
+                f.material.opacity = clamp(f.userData.life / f.userData.maxLife, 0, 0.75);
+                f.scale.setScalar(clamp(f.userData.life / f.userData.maxLife, 0.02, 1)); if (f.userData.life <= 0) {
+                    foamGroup.remove(f);
+                    f.material.dispose();
+                    foamParticles.splice(i, 1);
+                }
+            } for (let i = debrisParticles.length - 1; i >= 0; i--) {
+                const d =
+                    debrisParticles[i];
+                d.userData.life -= dt;
+                d.position.y += d.userData.vy * dt;
+                d.position.x += d.userData.vx * dt;
+                d.position.z += d.userData.vz * dt;
+                d.rotation.x += d.userData.rotSpeed * dt;
+                d.rotation.z += d.userData.rotSpeed * 0.6 * dt;
+                d.position.y = Math.max(0.06, d.position.y); if (d.userData.life <= 0) {
+                    debrisGroup.remove(d);
+                    d.material?.dispose();
+                    debrisParticles.splice(i, 1);
+                }
+            } for (let i = smokeParticles.length - 1; i >= 0; i--) {
+                const s =
+                    smokeParticles[i];
+                s.userData.life -= dt;
+                s.position.y += s.userData.vy * dt;
+                s.position.x += s.userData.spread * dt;
+                s.material.opacity = clamp(s.userData.life / s.userData.maxLife, 0, 0.45);
+                s.scale.setScalar(1 + (1 - s.userData.life / s.userData.maxLife) * 6); if (s.userData.life <= 0) {
+                    smokeGroup.remove(s);
+                    s.material.dispose();
+                    smokeParticles.splice(i, 1);
+                }
+            } const sa = state.running ? state.stormProgress : 0;
+            seaMat.color.set(new THREE.Color().lerpColors(new THREE.Color('#1a5a85'), new THREE.Color('#2a4a6a'), sa));
+            seaMat.opacity = 0.84 - sa * 0.2;
+            seaMat.roughness = 0.08 + sa * 0.22;
+            riverMat.color.set(new THREE.Color().lerpColors(new THREE.Color('#2480b5'), new THREE.Color('#3a6088'), sa));
+            scene.fog.density = 0.00007 + sa * 0.00025;
+            renderer.toneMappingExposure = 1.15 - sa * 0.4 + (state.lightningFlash || 0) * 0.9; const sd = 1 - sa * 0.4 + (
+                state.lightningFlash || 0) * 0.8;
+            ambientLight.intensity = 2.2 * sd;
+            sunLight.intensity = 7.5 * sd;
+            scene.background = new THREE.Color().lerpColors(new THREE.Color('#010a14'), new THREE.Color('#0e1620'), sa); if (
+                state.lightningFlash > 0.4) scene.background = new THREE.Color('#d8e0f8'); if (state.thunderRumble > 0.3 &&
+                    Math.random() < state.thunderRumble * 0.5) {
+                scene.background = new THREE.Color('#c0c8e8');
+                state.thunderRumble *= 0.7;
+            } if (state.running && !state.paused) updateSimulation(dt); if (performance.now() -
+                lastUIUpdate > 150) {
+                lastUIUpdate = performance.now();
+                updateUI();
+            } if (state.running && state.stormProgress > 0.2 && Math.random() < 0.14) spawnFoam((Math.random() -
+                0.5) * 160, 58 + Math.random() * 18, 4);
+            vegetationGroup.children.forEach(tree => {
+                const ws = sa * 2.5;
+                tree.rotation.z = Math.sin(state.time * 3 + tree.position.x) * ws * 0.14;
+                tree.rotation.x = Math.cos(state.time * 2.5 + tree.position.z) * ws * 0.1;
+            });
+            renderer.render(scene, camera);
+        }
+
+        renderer.domElement.addEventListener('click', (e) => {
+            if (state.isWalking) return;
+            state.mouseNDC.x = (e.clientX / window.innerWidth) * 2 - 1;
+            state.mouseNDC.y = -(e.clientY / window.innerHeight) * 2 + 1;
+            state.raycaster.setFromCamera(state.mouseNDC, camera); const intersects = state.raycaster.intersectObjects(
+                buildingMeshes, true); if (intersects.length > 0) {
+                    let obj = intersects[0].object; while (obj) {
+                        if (obj
+                            .userData?.asset) { selectAsset(obj.userData.asset); return; }
+                        obj = obj.parent;
+                    }
+                } const groundPlane = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0); const
+                    intersection = new THREE.Vector3();
+            state.raycaster.ray.intersectPlane(groundPlane, intersection); if (intersection && Math.abs(intersection.x) <
+                95 && Math.abs(intersection.z) < 73) placeUpgradeAt({ x: intersection.x, z: intersection.z });
+        });
+        window.addEventListener('resize', () => {
+            camera.aspect = container.clientWidth / container.clientHeight;
+            camera.updateProjectionMatrix();
+            renderer.setSize(container.clientWidth, container.clientHeight);
+        });
+        document.getElementById('runBtn').onclick = () => {
+            state.running = true;
+            state.paused = false;
+            state.resultShown = false;
+            state.elapsed = 0;
+            state.stormProgress = 0;
+            state.peakDepth = 0;
+            state.lightningFlash = 0;
+            state.thunderRumble = 0; for (const d of districts) d.depth = 0; for (const a of assets) {
+                a.depth = 0;
+                a.damage = 0;
+                updateBuildingDamageVisual(a);
+            } for (const p of peopleList) {
+                p.userData.alive = true;
+                p.userData.targetX = null;
+                p.userData.targetZ = null;
+                p.position.set(p.userData.origX, 0, p.userData.origZ);
+                p.visible = true;
+            } for (const v of vehiclesList) {
+                v.userData.stuck = false;
+                v.position.y = 0.15;
+            }
+            document.getElementById('pauseBtn').textContent = '⏸ Pause';
+            floodWater.visible = true;
+            showToast('Simulation running');
+        };
+        document.getElementById('resetBtn').onclick = resetCity;
+        document.getElementById('pauseBtn').onclick = () => {
+            state.paused = !state.paused;
+            document.getElementById('pauseBtn').textContent = state.paused ? '▶ Resume' : '⏸ Pause';
+            showToast(state.paused ? 'Paused' : 'Resumed');
+        };
+        document.getElementById('rainSlider').oninput = e => {
+            state.rainfall = +e.target.value / 100;
+            document.getElementById('rainReadout').textContent = e.target.value + '%';
+        };
+        document.getElementById('surgeSlider').oninput = e => {
+            state.surge = +e.target.value / 100;
+            document.getElementById('surgeReadout').textContent = e.target.value + '%';
+        };
+        document.getElementById('speedSlider').oninput = e => {
+            state.speed = +e.target.value;
+            document.getElementById('speedReadout').textContent = state.speed.toFixed(2) + 'x';
+        };
+        document.getElementById('randomStorm').onclick = () => {
+            const r = Math.floor(30 + Math.random() * 70),
+                s = Math.floor(20 + Math.random() * 80);
+            state.rainfall = r / 100;
+            state.surge = s / 100;
+            document.getElementById('rainSlider').value = r;
+            document.getElementById('surgeSlider').value = s;
+            document.getElementById('rainReadout').textContent = r + '%';
+            document.getElementById('surgeReadout').textContent = s + '%';
+            showToast('Random storm: ' + r + '% rain, ' + s + '% surge');
+        };
+        document.getElementById('undoBtn').onclick = undoLast;
+        document.getElementById('walkBtn').onclick = () => toggleWalkMode();
+        document.querySelectorAll('.camera-dock button').forEach(b => b.onclick = () => setView(b.dataset.view));
+        document.getElementById('closeInfo').onclick = () => {
+            infoPanel.classList.remove('show');
+            state.selectedAsset = null;
+        };
+        document.getElementById('closeReport').onclick = () => reportModal.classList.remove('show');
+        document.getElementById('continueEdit').onclick = () => reportModal.classList.remove('show');
+        document.getElementById('rerunReport').onclick = () => {
+            reportModal.classList.remove('show');
+            state.elapsed = 0;
+            state.stormProgress = 0;
+            state.peakDepth = 0;
+            state.resultShown = false;
+            state.lightningFlash = 0;
+            state.thunderRumble = 0; for (const d of districts) d.depth = 0; for (const a of assets) {
+                a.depth = 0;
+                a.damage = 0;
+                updateBuildingDamageVisual(a);
+            } for (const p of peopleList) {
+                p.userData.alive = true;
+                p.userData.targetX = null;
+                p.userData.targetZ = null;
+                p.position.set(p.userData.origX, 0, p.userData.origZ);
+                p.visible = true;
+            } for (const v of vehiclesList) {
+                v.userData.stuck = false;
+                v.position.y = 0.15;
+            }
+            state.running = true;
+            state.paused = false;
+            showToast('Running again');
+        };
+        document.getElementById('scenarioBtn').onclick = () => {
+            scenarioModal.classList.add('show');
+            renderScenarios();
+        };
+        document.getElementById('closeScenario').onclick = () => scenarioModal.classList.remove('show');
+        document.getElementById('collapseTools').onclick = () => {
+            const p = document.getElementById('toolPanel');
+            p.classList.toggle('collapsed');
+            document.getElementById('collapseTools').textContent = p.classList.contains('collapsed') ? '▶' : '◀';
+        };
+        const scenarios = [{ name: 'Moderate Storm', rain: 55, surge: 40 }, {
+            name: 'Tropical Cyclone', rain: 85,
+            surge: 78
+        }, { name: 'Flash Flood', rain: 95, surge: 25 }, {
+            name: 'Coastal Inundation', rain: 35,
+            surge: 92
+        }, { name: 'Climate Worst-Case', rain: 100, surge: 100 }, {
+            name: 'Gentle Soaker', rain: 40,
+            surge: 20
+        },];
+
+        function renderScenarios() {
+            const list = document.getElementById('scenarioList');
+            list.innerHTML = '';
+            scenarios.forEach(s => {
+                const btn = document.createElement('button');
+                btn.className = 'btn';
+                btn.style.cssText = 'justify-content:flex-start;text-align:left;padding:6px 8px;font-size:8px;';
+                btn.innerHTML =
+                    `<span><strong>${s.name}</strong><br><small style="color:var(--text-muted);">Rain:${s.rain}% Surge:${s.surge}%</small></span>`;
+                btn.onclick = () => {
+                    state.rainfall = s.rain / 100;
+                    state.surge = s.surge / 100;
+                    document.getElementById('rainSlider').value = s.rain;
+                    document.getElementById('surgeSlider').value = s.surge;
+                    document.getElementById('rainReadout').textContent = s.rain + '%';
+                    document.getElementById('surgeReadout').textContent = s.surge + '%';
+                    scenarioModal.classList.remove('show');
+                    showToast(s.name + ' loaded');
+                };
+                list.appendChild(btn);
+            });
+        }
+        renderToolGrid();
+        resetCity();
+        renderScenarios();
+        requestAnimationFrame(animate);
+        console.log('🌊 Flood Forge XR Hyper-Realistic ready — 80 people, 30 vehicles, dynamic flood, storm effects, debris & smoke.');
+    </script>
+</body>
+
+</html>
